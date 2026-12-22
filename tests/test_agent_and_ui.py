@@ -43,6 +43,21 @@ def test_weather_failure_is_reported(monkeypatch):
     assert "WEATHER API ERROR" in output
 
 
+def test_weather_success(monkeypatch):
+    class Response:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"current": {"temperature_2m": 25.3, "wind_speed_10m": 45.0}}
+
+    monkeypatch.setattr(agent_tools.requests, "get", lambda *a, **k: Response())
+    output = agent_tools.check_corridor_conditions.invoke({"latitude": 34, "longitude": -118})
+    assert "25.3°C" in output and "high wind" in output
+
+
 def start_ui(monkeypatch):
     import streamlit as st
 

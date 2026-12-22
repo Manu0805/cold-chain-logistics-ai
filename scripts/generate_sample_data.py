@@ -21,8 +21,8 @@ def generate(rows: int = ROWS, seed: int = 42) -> pd.DataFrame:
     risk = np.select([disruption > 0.65, disruption > 0.4], ["High Risk", "Moderate Risk"], "Low Risk")
     df = pd.DataFrame({
         "timestamp": pd.date_range("2021-01-01", periods=rows, freq="h"),
-        "vehicle_gps_latitude": rng.uniform(32.5, 35.5, rows),
-        "vehicle_gps_longitude": rng.uniform(-119.5, -116.0, rows),
+        "vehicle_gps_latitude": rng.uniform(30, 50, rows),
+        "vehicle_gps_longitude": rng.uniform(-120, -70, rows),
         "fuel_consumption_rate": rng.uniform(5, 20, rows),
         "eta_variation_hours": rng.normal(1, 1.5, rows),
         "traffic_congestion_level": rng.uniform(0, 10, rows),
@@ -36,7 +36,7 @@ def generate(rows: int = ROWS, seed: int = 42) -> pd.DataFrame:
         "supplier_reliability_score": unit(),
         "lead_time_days": rng.uniform(1, 15, rows),
         "historical_demand": rng.uniform(100, 10000, rows),
-        "iot_temperature": rng.normal(2, 4, rows),
+        "iot_temperature": rng.uniform(-10, 40, rows),
         "cargo_condition_status": unit(),
         "route_risk_level": rng.uniform(0, 10, rows),
         "customs_clearance_time": rng.uniform(0.5, 5, rows),

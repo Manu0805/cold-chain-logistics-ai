@@ -50,6 +50,10 @@ Questions and tool results are sent to the chosen LLM provider, and SOP text is 
 
 Each file's hash is stored in `.cache/`. Changed files have their old chunks deleted and are uploaded again; removed files are deleted. Markdown is split by heading, PDF by page, and tables by row.
 
+## About the dataset
+
+Kaggle describes it as Southern California data, but its coordinates cover latitude 30 to 50 and longitude -120 to -70. It has one row per hour and no vehicle or shipment ID, so a single truck cannot be tracked. Cargo temperatures run from -10 to 40°C, so many readings break the 0 to 4°C limit.
+
 ## Differences from the video
 
 - Uses its own database, not `master`.

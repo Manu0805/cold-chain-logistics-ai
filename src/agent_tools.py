@@ -47,8 +47,9 @@ def agent_engine():
 def query_telemetry_database(sql_query: str) -> str:
     """Run one read-only T-SQL SELECT against the fleet telemetry view FDE_Views.VW_ACTIVE_FLEET.
 
-    Southern California, one row per hour, January 2021 to August 2024. Treat the latest
-    recorded_at_utc as "now". There are no shipment, vehicle, driver or product columns.
+    One row per hour, January 2021 to August 2024. Positions span latitude 30 to 50 and
+    longitude -120 to -70, so filter by position for any region, including Southern
+    California. Treat the latest recorded_at_utc as "now". There are no shipment, vehicle, driver or product columns.
     At most 10 rows are returned, so use COUNT, AVG, GROUP BY or TOP with ORDER BY.
     Use T-SQL syntax (TOP, not LIMIT).
 
@@ -93,6 +94,8 @@ def check_corridor_conditions(latitude: float, longitude: float) -> str:
             params={"latitude": latitude, "longitude": longitude, "current": "temperature_2m,wind_speed_10m"},
             timeout=6,
         )
+        if response.status_code == 429:
+            return "WEATHER API ERROR: the free request limit is used up. Do not estimate live conditions."
         response.raise_for_status()
         current = response.json()["current"]
         temperature, wind = current["temperature_2m"], current["wind_speed_10m"]
