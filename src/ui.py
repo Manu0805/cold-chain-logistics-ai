@@ -127,4 +127,7 @@ with st.sidebar:
         new_session()
         st.rerun()
 
-chat_page() if page == CHAT else audit_page()
+if page == CHAT:
+    chat_page()
+else:
+    audit_page()

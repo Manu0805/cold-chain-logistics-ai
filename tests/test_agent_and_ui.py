@@ -56,6 +56,7 @@ def test_chat_turn_is_shown_and_audited(database, monkeypatch):
     app.chat_input[0].set_value("How many readings?").run()
     assert not app.exception
     assert any("32,065" in m.value for m in app.markdown)
+    assert not any("None" in m.value for m in app.markdown)
 
     password = os.getenv("SQL_AUDITOR_PASSWORD")
     if not password:
