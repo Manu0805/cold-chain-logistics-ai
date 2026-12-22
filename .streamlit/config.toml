@@ -1,0 +1,6 @@
+[server]
+# Stops Streamlit scanning torch/transformers and failing on optional torchvision imports.
+fileWatcherType = "none"
+
+[browser]
+gatherUsageStats = false

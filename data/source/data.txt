@@ -1,0 +1,5 @@
+Logistics and Supply Chain Dataset (Southern California, Jan 2021 - Aug 2024)
+https://www.kaggle.com/datasets/datasetengineer/logistics-and-supply-chain-dataset
+
+Download the CSV into data/raw/. If there is none, scripts/generate_sample_data.py
+creates synthetic data with the same columns.

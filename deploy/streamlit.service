@@ -1,0 +1,14 @@
+[Unit]
+Description=Cold Chain Assistant
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/cold-chain-logistics-ai
+ExecStart=/home/ubuntu/cold-chain-logistics-ai/.venv/bin/streamlit run src/ui.py --server.address 0.0.0.0 --server.port 8501 --server.headless true
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

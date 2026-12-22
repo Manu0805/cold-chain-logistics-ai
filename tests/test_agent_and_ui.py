@@ -1,0 +1,87 @@
+"""The LLM is scripted here, so these tests check the wiring, not answer quality."""
+
+import os
+
+import pytest
+import requests
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage
+from streamlit.testing.v1 import AppTest
+
+from src import agent_tools, audit, orchestrator
+from src.config import PROJECT_ROOT
+
+
+class ScriptedLLM(GenericFakeChatModel):
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+
+real_build_agent = orchestrator.build_agent
+
+
+def scripted_agent(llm=None):
+    call = {"name": "query_telemetry_database", "id": "1",
+            "args": {"sql_query": "SELECT COUNT(*) AS total FROM FDE_Views.VW_ACTIVE_FLEET"}}
+    return real_build_agent(ScriptedLLM(messages=iter([
+        AIMessage("", tool_calls=[call]), AIMessage("There are 32,065 readings."),
+    ])))
+
+
+def test_agent_loops_through_a_tool(database):
+    steps = list(orchestrator.stream_steps(scripted_agent(), "How many?", "t1"))
+    assert [s["type"] for s in steps] == ["tool_input", "tool_output", "answer"]
+    assert steps[1]["content"].startswith("total\n")
+
+
+def test_weather_failure_is_reported(monkeypatch):
+    def fail(*args, **kwargs):
+        raise requests.Timeout
+
+    monkeypatch.setattr(agent_tools.requests, "get", fail)
+    output = agent_tools.check_corridor_conditions.invoke({"latitude": 34, "longitude": -118})
+    assert "WEATHER API ERROR" in output
+
+
+def start_ui(monkeypatch):
+    import streamlit as st
+
+    st.cache_resource.clear()
+    monkeypatch.setattr(orchestrator, "build_agent", scripted_agent)
+    return AppTest.from_file(str(PROJECT_ROOT / "src" / "ui.py"), default_timeout=30).run()
+
+
+def test_chat_turn_is_shown_and_audited(database, monkeypatch):
+    app = start_ui(monkeypatch)
+    app.chat_input[0].set_value("How many readings?").run()
+    assert not app.exception
+    assert any("32,065" in m.value for m in app.markdown)
+
+    password = os.getenv("SQL_AUDITOR_PASSWORD")
+    if not password:
+        pytest.skip("SQL_AUDITOR_PASSWORD not set")
+    log = audit.read_log(os.environ["SQL_AUDITOR_USER"], password)
+    mine = log[log.session_id == app.session_state.thread_id]
+    assert list(mine.node_name)[::-1] == ["user", "reasoner", "tools", "reasoner"]
+
+
+def test_no_answer_without_an_audit_trail(monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    def fail(*args):
+        raise OperationalError("", {}, Exception("down"))
+
+    monkeypatch.setattr(audit, "write_step", fail)
+    app = start_ui(monkeypatch)
+    app.chat_input[0].set_value("How many readings?").run()
+    assert not any("32,065" in m.value for m in app.markdown)
+    assert any("audit log" in m.value for m in app.markdown)
+
+
+def test_audit_page_rejects_a_bad_login(database, monkeypatch):
+    app = start_ui(monkeypatch)
+    app.sidebar.radio[0].set_value("Security & audit logs").run()
+    app.text_input[0].set_value("sa")
+    app.text_input[1].set_value("wrong")
+    next(b for b in app.button if b.label == "Load logs").click().run()
+    assert app.error and not app.dataframe
