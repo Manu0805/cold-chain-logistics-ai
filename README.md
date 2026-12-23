@@ -2,6 +2,8 @@
 
 Ask a legacy SQL Server fleet database, live weather and company procedures questions in plain English. Built by following Krish Naik's "AI Forward Deployed Engineer" project video.
 
+**[Try the live app](https://cold-chain-logistics-ai-manu.streamlit.app/)** (free hosting, so it may take a moment to wake up)
+
 **[Start here: run it free](docs/start_here.md)**
 
 | | Easy mode (default) | Enterprise mode (as in the video) |
