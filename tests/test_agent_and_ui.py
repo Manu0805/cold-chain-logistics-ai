@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage
 from streamlit.testing.v1 import AppTest
 
 from src import agent_tools, audit, orchestrator
-from src.config import PROJECT_ROOT
+from src.config import PROJECT_ROOT, easy_mode
 
 
 class ScriptedLLM(GenericFakeChatModel):
@@ -22,7 +22,7 @@ real_build_agent = orchestrator.build_agent
 
 def scripted_agent(llm=None):
     call = {"name": "query_telemetry_database", "id": "1",
-            "args": {"sql_query": "SELECT COUNT(*) AS total FROM FDE_Views.VW_ACTIVE_FLEET"}}
+            "args": {"sql_query": f"SELECT COUNT(*) AS total FROM {agent_tools._TABLE}"}}
     return real_build_agent(ScriptedLLM(messages=iter([
         AIMessage("", tool_calls=[call]), AIMessage("There are 32,065 readings."),
     ])))
@@ -73,10 +73,14 @@ def test_chat_turn_is_shown_and_audited(database, monkeypatch):
     assert any("32,065" in m.value for m in app.markdown)
     assert not any("None" in m.value for m in app.markdown)
 
-    password = os.getenv("SQL_AUDITOR_PASSWORD")
-    if not password:
-        pytest.skip("SQL_AUDITOR_PASSWORD not set")
-    log = audit.read_log(os.environ["SQL_AUDITOR_USER"], password)
+    if easy_mode():
+        monkeypatch.setenv("AUDIT_PASSWORD", "test")
+        log = audit.read_easy_log("test")
+    else:
+        password = os.getenv("SQL_AUDITOR_PASSWORD")
+        if not password:
+            pytest.skip("SQL_AUDITOR_PASSWORD not set")
+        log = audit.read_log(os.environ["SQL_AUDITOR_USER"], password)
     mine = log[log.session_id == app.session_state.thread_id]
     assert list(mine.node_name)[::-1] == ["user", "reasoner", "tools", "reasoner"]
 
@@ -94,6 +98,7 @@ def test_no_answer_without_an_audit_trail(monkeypatch):
     assert any("audit log" in m.value for m in app.markdown)
 
 
+@pytest.mark.skipif(easy_mode(), reason="needs SQL Server logins")
 def test_audit_page_rejects_a_bad_login(database, monkeypatch):
     app = start_ui(monkeypatch)
     app.sidebar.radio[0].set_value("Security & audit logs").run()

@@ -1,16 +1,27 @@
 """Streamlit app. Run from the project root: streamlit run src/ui.py"""
 
 import json
+import os
 import sys
 import uuid
 from pathlib import Path
 
 import streamlit as st
 from langgraph.errors import GraphRecursionError
+from openai import AuthenticationError, RateLimitError
 from sqlalchemy.exc import SQLAlchemyError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from src import audit
+
+try:  # Streamlit Community Cloud keeps settings in st.secrets; the app reads the environment.
+    for key, value in st.secrets.items():
+        if isinstance(value, str):
+            os.environ.setdefault(key, value)
+except FileNotFoundError:
+    pass
+
+from src import audit, easy
+from src.config import easy_mode
 from src.orchestrator import build_agent, llm_name, stream_steps
 
 CHAT, AUDIT = "Dispatch console", "Security & audit logs"
@@ -26,6 +37,11 @@ st.set_page_config(page_title="Cold Chain Assistant", page_icon="❄️", layout
 @st.cache_resource(show_spinner="Starting the assistant...")
 def get_agent():
     return build_agent()
+
+
+@st.cache_resource(show_spinner="Preparing the fleet data (first run only)...")
+def fleet_data_source() -> str:
+    return easy.data_source()
 
 
 def new_session() -> None:
@@ -65,6 +81,10 @@ def answer(question: str) -> dict:
                 reply = "I can't reach the database or its audit log, so I stopped. Please contact support."
             elif isinstance(error, GraphRecursionError):
                 reply = "I couldn't finish that in a reasonable number of steps. Try a narrower question."
+            elif isinstance(error, RateLimitError):
+                reply = "The AI provider's usage limit is reached. Wait a minute, or try again tomorrow if it keeps happening."
+            elif isinstance(error, AuthenticationError):
+                reply = "Setup problem: the AI provider rejected the API key."
             elif isinstance(error, ValueError):
                 reply = f"Setup problem: {error}"
             else:
@@ -99,8 +119,27 @@ def chat_page() -> None:
         st.rerun()
 
 
+def easy_audit_page() -> None:
+    st.caption("The latest 500 entries are shown.")
+    if not easy.audit_password():
+        st.info("To view the logs, set AUDIT_PASSWORD in your settings and restart the app.")
+        return
+    with st.form("audit_login"):
+        password = st.text_input("Audit password", type="password")
+        submitted = st.form_submit_button("Load logs")
+    if submitted:
+        log = audit.read_easy_log(password)
+        if log is None:
+            st.error("Wrong password.")
+        else:
+            st.dataframe(log, height=600, hide_index=True)
+
+
 def audit_page() -> None:
     st.title("Security & audit logs")
+    if easy_mode():
+        easy_audit_page()
+        return
     st.caption("Sign in with the auditor database login. The latest 500 entries are shown.")
     with st.form("audit_login"):
         left, right = st.columns(2)
@@ -122,6 +161,8 @@ with st.sidebar:
     page = st.radio("View", [CHAT, AUDIT])
     st.divider()
     st.caption(f"Model: {llm_name()}")
+    if easy_mode():
+        st.caption(f"Data: {fleet_data_source()}")
     st.caption(f"Session: {st.session_state.thread_id[:8]}")
     if st.button("New session"):
         new_session()

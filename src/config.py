@@ -1,4 +1,6 @@
-"""Settings and database connections shared by the app and the scripts."""
+"""Settings and database connections shared by the app and the scripts.
+
+APP_MODE=easy (default) uses local SQLite files; enterprise uses SQL Server and Pinecone."""
 
 import os
 from pathlib import Path
@@ -12,6 +14,13 @@ RAW_DIR = PROJECT_ROOT / "data" / "raw"
 CACHE_DIR = PROJECT_ROOT / ".cache"
 
 load_dotenv(PROJECT_ROOT / ".env")
+
+
+def easy_mode() -> bool:
+    mode = (os.getenv("APP_MODE") or "easy").strip().lower()
+    if mode not in ("easy", "enterprise"):
+        raise ValueError("APP_MODE must be 'easy' or 'enterprise'")
+    return mode == "easy"
 
 
 def require(name: str) -> str:

@@ -1,12 +1,10 @@
-"""Create synthetic data with the Kaggle dataset's columns, size and date range."""
+"""Create synthetic data with the Kaggle dataset's columns, size and date range.
 
-import sys
-from pathlib import Path
+Run: python -m src.sample_data"""
 
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.config import RAW_DIR
 
 ROWS = 32_065  # hourly, 2021-01-01 to 2024-08-29

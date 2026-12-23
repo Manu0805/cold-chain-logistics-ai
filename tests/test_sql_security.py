@@ -44,24 +44,24 @@ def test_everything_else_is_blocked(sql):
     "DELETE FROM FDE_Views.AGENT_AUDIT_LOG",
     "TRUNCATE TABLE FDE_Views.AGENT_AUDIT_LOG",
 ])
-def test_database_itself_refuses_the_agent(database, sql):
+def test_database_itself_refuses_the_agent(sql_server, sql):
     """Skips the Python check on purpose: the login alone must be enough."""
-    with pytest.raises(DBAPIError) as error, database.connect() as conn:
+    with pytest.raises(DBAPIError) as error, sql_server.connect() as conn:
         conn.exec_driver_sql(sql)
     message = str(error.value).lower()
     assert "permission" in message or "do not have" in message
 
 
-def test_tool_returns_rows_and_marks_truncation(database):
+def test_tool_returns_rows_and_marks_truncation(sql_server):
     output = query_telemetry_database.invoke(f"SELECT latitude FROM {VIEW}")
     assert len(output.splitlines()) == 12  # header, 10 rows, note
     assert "More rows matched" in output
 
 
-def test_tool_reports_sql_errors_as_text(database):
+def test_tool_reports_sql_errors_as_text(sql_server):
     assert "DATABASE ERROR" in query_telemetry_database.invoke(f"SELECT nope FROM {VIEW}")
 
 
-def test_percent_signs_are_passed_through(database):
+def test_percent_signs_are_passed_through(sql_server):
     output = query_telemetry_database.invoke(f"SELECT COUNT(*) AS n FROM {VIEW} WHERE risk_classification LIKE 'High%'")
     assert int(output.splitlines()[1]) > 0

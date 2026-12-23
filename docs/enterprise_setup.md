@@ -1,4 +1,17 @@
-# Instructions
+# Enterprise setup (SQL Server, Pinecone, AWS)
+
+This is the full version from the video. For the free version, see [Start here](start_here.md).
+
+## Keeping the cost down
+
+The first four points come from the video:
+
+- **Skip AWS.** Phases 1 to 5 run entirely on your own computer.
+- **Use the free local embedding model** (`EMBEDDING_MODE=local`) instead of OpenAI's.
+- **Buy the smallest DeepSeek top-up.** The presenter paid about $2 and used $0.07. Or set `AGENT_LLM=groq`, which is free.
+- **On AWS, stop both servers when you are not using them.** The Docker volume keeps your data. AWS offers new accounts free credits; check what yours has.
+- **Stopped servers still cost a little** for their disks. When you are finished, terminate both servers and delete leftover disks and IP addresses.
+- **Set a budget alert** in AWS Billing before you launch anything.
 
 Run every command from the project root. Python 3.12 and Docker are required.
 
@@ -7,11 +20,11 @@ Run every command from the project root. Python 3.12 and Docker are required.
 1. Create the environment. On Windows, activate with `.venv\Scripts\activate`.
 
    ```bash
-   python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt -r requirements-dev.txt
+   python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements-enterprise.txt -r requirements-dev.txt
    ```
 
 2. Install Microsoft's [ODBC Driver 18 for SQL Server](https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server).
-3. Copy `.env.example` to `.env`. Choose three different SQL passwords (8+ characters with upper case, lower case, digits and a symbol).
+3. Copy `.env.enterprise.example` to `.env`. Choose three different SQL passwords (8+ characters with upper case, lower case, digits and a symbol).
 
 ## Phase 1: The legacy system
 
@@ -24,7 +37,7 @@ Run every command from the project root. Python 3.12 and Docker are required.
 2. Put the Kaggle CSV (link in `data/source/data.txt`) in `data/raw/`, or make synthetic data:
 
    ```bash
-   python scripts/generate_sample_data.py
+   python -m src.sample_data
    ```
 
 3. Load it:
@@ -106,8 +119,8 @@ sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 python3-venv git
 git clone <your repository URL> ~/cold-chain-logistics-ai
 cd ~/cold-chain-logistics-ai
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-cp .env.example .env && chmod 600 .env && nano .env
+.venv/bin/pip install -r requirements-enterprise.txt
+cp .env.enterprise.example .env && chmod 600 .env && nano .env
 sudo cp deploy/streamlit.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now streamlit

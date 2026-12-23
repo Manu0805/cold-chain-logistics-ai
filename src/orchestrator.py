@@ -20,22 +20,32 @@ class AgentState(TypedDict):
     messages: Annotated[list[BaseMessage], add_messages]
 
 
+# provider: (default model, API key setting, base URL, max tokens per reply)
+PROVIDERS = {
+    # Free. Groq counts the reply allowance towards its per-minute limit, so keep it small.
+    "groq": ("openai/gpt-oss-120b", "GROQ_API_KEY", "https://api.groq.com/openai/v1", 2000),
+    "deepseek": ("deepseek-v4-flash", "DEEPSEEK_API_KEY", "https://api.deepseek.com", 4096),
+    "openai": ("gpt-4o", "OPENAI_API_KEY", None, 4096),
+}
+
+
 def llm_name() -> str:
-    provider = (os.getenv("AGENT_LLM") or "deepseek").strip().lower()
-    default = {"deepseek": "deepseek-v4-flash", "openai": "gpt-4o"}.get(provider)
-    if default is None:
-        raise ValueError("AGENT_LLM must be 'deepseek' or 'openai'")
-    return f"{provider}/{os.getenv('AGENT_MODEL') or default}"
+    provider = (os.getenv("AGENT_LLM") or "groq").strip().lower()
+    if provider not in PROVIDERS:
+        raise ValueError(f"AGENT_LLM must be one of: {', '.join(PROVIDERS)}")
+    return f"{provider}/{os.getenv('AGENT_MODEL') or PROVIDERS[provider][0]}"
 
 
 def build_llm():
     from langchain_openai import ChatOpenAI
 
     provider, model = llm_name().split("/", 1)
-    common = dict(model=model, temperature=0, max_tokens=4096, timeout=90)
-    if provider == "openai":
-        return ChatOpenAI(api_key=require("OPENAI_API_KEY"), **common)
-    return ChatOpenAI(api_key=require("DEEPSEEK_API_KEY"), base_url="https://api.deepseek.com", **common)
+    _, key_name, base_url, max_tokens = PROVIDERS[provider]
+    # Retries wait as long as the provider asks, which rides out per-minute limits.
+    return ChatOpenAI(
+        model=model, api_key=require(key_name), base_url=base_url,
+        temperature=0, max_tokens=max_tokens, timeout=90, max_retries=4,
+    )
 
 
 def build_agent(llm=None):

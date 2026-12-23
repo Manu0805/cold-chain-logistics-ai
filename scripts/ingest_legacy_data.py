@@ -46,7 +46,7 @@ def find_csv() -> Path:
     files = sorted(RAW_DIR.glob("*.csv"))
     real = [f for f in files if not f.name.startswith("sample_")]
     if not files:
-        sys.exit(f"No CSV in {RAW_DIR}. See data/source/data.txt, or run scripts/generate_sample_data.py")
+        sys.exit(f"No CSV in {RAW_DIR}. See data/source/data.txt, or run python -m src.sample_data")
     if len(real) > 1:
         sys.exit(f"More than one CSV in {RAW_DIR}; keep only the one to load.")
     return (real or files)[0]

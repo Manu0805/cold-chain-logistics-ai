@@ -1,0 +1,7 @@
+# Adds SQL Server, Pinecone and local embeddings.
+-r requirements.txt
+langchain-huggingface==1.3.0
+langchain-pinecone==0.3.0
+pinecone==8.1.2
+pyodbc
+sentence-transformers

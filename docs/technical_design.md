@@ -1,5 +1,7 @@
 # Technical design
 
+This describes enterprise mode. Easy mode swaps SQL Server for a read-only SQLite file, Pinecone for built-in search (small SOPs are given to the agent whole), and database logins for one audit password.
+
 ## Problem
 
 A logistics company keeps its fleet telemetry in a legacy SQL Server database. Staff can only use it through complex dashboards and must look up procedures by hand. They want to ask questions in plain language.

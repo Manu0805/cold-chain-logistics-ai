@@ -7,3 +7,5 @@ __pycache__/
 .cache/
 data/raw/*.csv
 *.pem
+.streamlit/secrets.toml
+data/local/
