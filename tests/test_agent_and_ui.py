@@ -126,3 +126,34 @@ def test_session_question_limit(monkeypatch):
     app.session_state.messages = [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}] * 20
     app.run()
     assert not app.chat_input and app.info
+
+
+@pytest.mark.parametrize("failures, recovers", [(1, True), (3, False)])
+def test_invented_tool_does_not_crash_the_agent(failures, recovers):
+    import httpx
+    import openai
+    from langchain_core.messages import AIMessage
+
+    from src.orchestrator import build_agent, stream_steps
+
+    seen = []
+
+    class Model:
+        def bind_tools(self, tools):
+            return self
+
+        def invoke(self, messages):
+            seen.append(messages)
+            if len(seen) <= failures:
+                response = httpx.Response(400, request=httpx.Request("POST", "http://test"))
+                raise openai.BadRequestError("attempted to call tool 'exec'", response=response, body=None)
+            return AIMessage("recovered")
+
+    agent = build_agent(Model())
+    if recovers:
+        assert [s["content"] for s in stream_steps(agent, "q", "t")] == ["recovered"]
+        assert "only tools are" in seen[-1][-1].content
+    else:
+        with pytest.raises(openai.BadRequestError):
+            list(stream_steps(agent, "q", "t"))
+    assert len(seen) == min(failures + 1, 3)

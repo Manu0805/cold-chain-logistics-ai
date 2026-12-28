@@ -141,6 +141,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--rescore", action="store_true")
+    parser.add_argument("--limit", type=int, default=50, help="most questions to run now, to save daily quota")
     args = parser.parse_args()
     RESULTS.parent.mkdir(exist_ok=True)
     if args.fresh:
@@ -160,7 +161,7 @@ def main() -> None:
     agent, engine, timer = build_agent(), fleet_engine(), WaitTimer()
     fingerprint = hashlib.sha256(FLEET_DB.read_bytes()).hexdigest()
     done = {r["id"] for r in results}
-    for case in (c for c in cases.values() if c["id"] not in done):
+    for case in [c for c in cases.values() if c["id"] not in done][:args.limit]:
         gold = []
         if "gold_sql" in case:
             with engine.connect() as conn:

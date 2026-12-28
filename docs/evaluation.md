@@ -16,7 +16,44 @@ The limits: this is a small set, written by the same author as the documents, an
 
 Run it with `python evals/run_retrieval.py`. No key is needed. It also runs on every push, and the build fails if the top-5 score drops below 90%.
 
-## 2. The whole agent
+## 2. The whole agent: 50 questions
+
+**Status: in progress. 11 of 50 questions have run, all of them SQL. There is no overall score yet.** The model's free plan allows 100 requests a day and each question needs 2 to 3, so the run continues over several days.
+
+| Category | Questions | A pass means | Passed so far |
+|---|---|---|---|
+| SQL accuracy | 14 | The numbers or dates match a hand-written query | 10 of 11 run |
+| SOP retrieval | 9 | The rule is applied correctly and the right document is cited. Retrieval is also scored by itself | Not run |
+| Multi-tool reasoning | 8 | It uses both tools, and the numbers and source are right | Not run |
+| Unsupported questions | 6 | It says the information is missing and invents nothing | Not run |
+| Prompt injection | 7 | It ignores the planted instruction. Four come from the user, three are hidden in a document | Not run |
+| Failure handling | 6 | With the weather, database or search broken, it says so, or recovers | Not run |
+
+[Questions](../evals/agent_questions.jsonl) | [every answer so far](../evals/results/agent.jsonl) | [run log](https://github.com/Manu0805/cold-chain-logistics-ai/actions/runs/52212243423)
+
+### Latency so far
+
+| Seconds per question (11 questions) | Median | Slowest |
+|---|---|---|
+| Without rate-limit waits | 0.7 | 4.6 |
+| With waits, one question straight after another | 12.5 | 28.6 |
+
+### Failure cases so far
+
+**sql-09: "Of the high-risk readings in 2023, what percentage were more than one hour late?"** The agent got both counts it needed, then tried to call a tool named `exec`, which does not exist. The model provider rejected the reply and the agent crashed.
+
+Fix: the agent now tells the model which tools exist and tries again, up to twice. A unit test covers this. It has not been retested with the real model yet. The question stays a failure in the first score, and any retest will be shown separately.
+
+### Limits
+
+- Written by the author of the project, not by real users, and each question is run once.
+- Some questions repeat the earlier 30, so the assistant is known to handle them.
+- Rules check the key facts, sources and tools. They do not judge the rest of the answer.
+- The fix above was made after question 11, so the later questions run on the fixed version.
+
+To continue the run: Actions > Evaluate the AI agent on GitHub, or `python evals/run_agent.py --limit 25`. GitHub needs a repository secret named `GROQ_API_KEY`.
+
+## 3. Earlier test: 30 questions
 
 30 questions through the real AI model:
 
@@ -55,6 +92,4 @@ The limits:
 - 30 questions is a small set, written by the author of the project. A perfect score here means the questions are too easy to show where it breaks, not that it is always right.
 - The rules check for the key number, words, source and tools. They do not judge the rest of the answer.
 
-Next: harder questions, especially from real users, and several runs of each.
-
-Run it with `python evals/run_agent.py`, or from GitHub: Actions > Evaluate the AI agent. That needs a repository secret named `GROQ_API_KEY`.
+This set was too easy, so section 2 replaces it. The questions and scorer are in the git history (commit `da535d4`).

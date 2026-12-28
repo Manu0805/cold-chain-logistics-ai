@@ -1,8 +1,14 @@
 name: Evaluate the AI agent
 
-# Started by hand, because it uses about 130 requests of the model's daily quota.
+# Started by hand, because it uses the model's daily quota: about 2 to 3 requests per question.
+# It continues from the committed evals/results/agent.jsonl.
 on:
   workflow_dispatch:
+    inputs:
+      limit:
+        description: Most questions to run now
+        type: number
+        default: 25
 
 permissions:
   contents: read
@@ -16,6 +22,7 @@ jobs:
     env:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       AGENT_LLM: groq
+      LIMIT: ${{ inputs.limit }}
     steps:
       - name: Check the key
         run: |
@@ -35,7 +42,7 @@ jobs:
       - name: Check that the real dataset is used
         run: |
           python -c "from src.easy import data_source as d; assert d() == 'Kaggle dataset', d()"
-      - run: python evals/run_agent.py
+      - run: python evals/run_agent.py --limit "$LIMIT"
       - name: Show the report
         if: always()
         run: cat evals/results/agent.md >> "$GITHUB_STEP_SUMMARY" || true

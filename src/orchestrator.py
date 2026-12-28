@@ -9,6 +9,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode, tools_condition
+from openai import BadRequestError
 
 from src.agent_tools import FDE_TOOLS
 from src.config import PROJECT_ROOT, require
@@ -52,8 +53,21 @@ def build_agent(llm=None):
     llm_with_tools = (llm or build_llm()).bind_tools(FDE_TOOLS)
     prompt = SystemMessage((PROJECT_ROOT / "src" / "prompts" / "system_prompt.md").read_text(encoding="utf-8"))
 
+    names = ", ".join(t.name for t in FDE_TOOLS)
+    reminder = SystemMessage(f"Your last reply was rejected: it was not a valid tool call. The only tools are {names}. "
+                             "Call one of them, or answer from the results you already have.")
+
     def reasoner(state: AgentState):
-        return {"messages": [llm_with_tools.invoke([prompt, *state["messages"]])]}
+        messages = [prompt, *state["messages"]]
+        for _ in range(2):
+            try:
+                return {"messages": [llm_with_tools.invoke(messages)]}
+            except BadRequestError as error:
+                # The model sometimes invents a tool. The provider then rejects its whole reply.
+                if "tool" not in str(error).lower():
+                    raise
+                messages = [prompt, *state["messages"], reminder]
+        return {"messages": [llm_with_tools.invoke(messages)]}
 
     graph = StateGraph(AgentState)
     graph.add_node("reasoner", reasoner)

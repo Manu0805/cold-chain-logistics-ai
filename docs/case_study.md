@@ -255,7 +255,7 @@ Code: [`orchestrator.py`](../src/orchestrator.py), [`agent_tools.py`](../src/age
 
 **Known gaps**
 
-- The [agent evaluation](evaluation.md) is small and was run once. It needs harder questions and repeated runs.
+- The [agent evaluation](evaluation.md) is small and was run once. A harder 50-question version is in progress.
 - A query can be valid and still answer the wrong question. The audit log shows the SQL, but nothing catches this automatically.
 - The live app has no login, and its audit log is cleared on restart.
 - Questions and results go to an outside AI provider. A real client would have to approve that or host a model.

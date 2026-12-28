@@ -67,7 +67,7 @@ The agent picks which sources it needs, reads the results, and can go back for m
 |---|---|
 | Does it find the right procedure? | In the top 5 results for **91%** of 32 test questions, against 62% for keyword search |
 | Can the AI change data? | No. The database refused all 11 forbidden actions tried on SQL Server |
-| Are its answers right? | **30 of 30** test questions in one run, after fixing a scoring mistake that had marked two correct refusals wrong. [Details and limits](docs/evaluation.md) |
+| Are its answers right? | **30 of 30** test questions in one run, after fixing a scoring mistake that had marked two correct refusals wrong. A harder [50-question test](docs/evaluation.md) is in progress: 11 run, 10 passed, 1 crash found and fixed |
 | Do dispatchers find it useful? | Not tested yet. [Here is the plan](docs/user_testing.md) |
 
 ## Tech stack
@@ -128,7 +128,7 @@ docs/                 Setup guides and design
 
 ## Next improvements
 
-- Add harder test questions, taken from real users
+- Finish the 50-question test, then add questions from real users
 - Test it with three dispatchers and fix what confuses them
 - Alerts when a reading breaks a limit, so nobody has to ask
 - A login for the live app
