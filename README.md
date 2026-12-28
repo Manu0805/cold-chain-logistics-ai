@@ -1,36 +1,127 @@
 # Cold Chain Logistics AI Assistant
 
-Ask a legacy SQL Server fleet database, live weather and company procedures questions in plain English. Built by following Krish Naik's "AI Forward Deployed Engineer" project video.
+**Helps dispatchers find out in one question whether refrigerated cargo is at risk, and what company procedure says to do about it.**
 
-**[Try the live app](https://cold-chain-logistics-ai-manu.streamlit.app/)** (free hosting, so it may take a moment to wake up)
+**[Try the live app](https://cold-chain-logistics-ai-manu.streamlit.app/)** (free hosting, so it may take a minute to wake up)
 
-**[Start here: run it free](docs/start_here.md)**
+![The app's start page, with example questions](docs/images/app.png)
 
-| | Easy mode (default) | Enterprise mode (as in the video) |
-|---|---|---|
-| Cost | Free | DeepSeek and AWS cost money |
-| Fleet data | SQLite, read-only | SQL Server, restricted login |
-| SOP search | Built in | Pinecone vector search |
-| AI model | Groq free plan | DeepSeek, OpenAI or Groq |
-| Hosting | Your computer or Streamlit Community Cloud | AWS EC2 |
+## The problem
 
-Both modes use the same LangGraph agent, prompt, live weather tool and audit log.
+A dispatcher sees a warm reading from a refrigerated truck. To decide what to do, they have to:
 
-- [Enterprise setup](docs/enterprise_setup.md)
-- [Technical design](docs/technical_design.md)
-- [Business pitch outline](docs/business_pitch.md)
+1. Find the reading in a dashboard full of filters and charts, or ask someone to query the database.
+2. Check the weather on another site.
+3. Search a procedure document for the temperature limit and the escalation rule.
 
-## Layout
+Meanwhile, the cargo keeps warming up.
 
-| Path | Purpose |
+**Who it is for:** dispatchers, especially new ones on a night shift, and the logistics managers they escalate to.
+
+**Why it matters:** fresh food must stay between 0 and 4°C in this project's procedures. A slow answer can mean spoiled cargo, and a guessed answer can mean the wrong action.
+
+## The solution
+
+One chat that checks all three places and shows where its answer came from.
+
+| Ask | What it does |
 |---|---|
-| `src/easy.py` | Easy mode: SQLite and built-in SOP search |
-| `scripts/` | Enterprise setup: legacy load, security, SOP sync |
-| `sql/security.sql` | View, audit table and restricted logins |
-| `src/agent_tools.py` | The three agent tools |
-| `src/orchestrator.py` | The LangGraph agent; also a terminal chat |
-| `src/ui.py` | Streamlit chat and audit pages |
-| `data/policy/` | SOP files (fictional) |
-| `tests/` | `pytest`; database tests skip if SQL Server is not running |
+| "How many high-risk readings were there in the first 15 days of January 2024?" | Queries 32,065 fleet records and answers 274 |
+| "What is the difference between Tier 1 and Tier 2?" | Answers from the procedure document and names the source file |
+| "What is the weather near Los Angeles right now?" | Gets the live temperature and wind |
+| "What is the port congestion in Miami right now?" | Says there is no Miami data, and does not guess |
 
-Easy mode downloads the Kaggle dataset on first start. If that fails it makes **synthetic** data with the same columns, and the sidebar says which is in use.
+It recommends actions. A person still makes the decision.
+
+## How it works
+
+```mermaid
+flowchart LR
+    User[Dispatcher] --> UI[Chat app]
+    UI --> Agent[AI agent]
+    Agent --> DB[(Fleet data, read-only)]
+    Agent --> SOP[Company procedures]
+    Agent --> Weather[Live weather]
+    UI --> Log[(Audit log)]
+```
+
+The agent picks which sources it needs, reads the results, and can go back for more before it answers.
+
+## Key decisions
+
+| Decision | Why |
+|---|---|
+| The AI writes its own database queries | Questions vary too much to build a report for each one |
+| Security sits in the database, not in the AI's instructions | A trick question can fool an AI, but it cannot get past a read-only connection |
+| Every step is logged, and no answer is given if logging fails | A manager can check how an answer was reached |
+| When a source is down, the assistant says so | A missing answer is safer than an invented one |
+| No "congestion score" based on wind speed, unlike the original tutorial | The procedures say to divert trucks above a congestion level of 7, so a made-up score could reroute real cargo |
+
+**Biggest challenge:** the dataset is described as Southern California, but its coordinates cover most of the United States. That only showed up when the real data was loaded, and the assistant's instructions had to be corrected so it would not mislead people about location.
+
+## Tech stack
+
+Python, LangGraph, Streamlit, SQL (SQLite and SQL Server), Groq, Open-Meteo, pytest
+
+There are two versions:
+
+| | Free version (live) | Enterprise version |
+|---|---|---|
+| Fleet data | SQLite, read-only | SQL Server with a restricted login |
+| Procedure search | Built in | Pinecone vector search |
+| AI model | Groq | DeepSeek, OpenAI or Groq |
+| Hosting | Streamlit Community Cloud | AWS EC2 |
+| Status | Running | Database and security tested. Pinecone and AWS are written but not yet run. |
+
+## Run it yourself
+
+You need Python 3.12 and a free [Groq](https://console.groq.com) key.
+
+```bash
+git clone https://github.com/Manu0805/cold-chain-logistics-ai.git
+cd cold-chain-logistics-ai
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env        # then add your key to .env
+streamlit run src/ui.py
+```
+
+Run the tests with `pip install -r requirements-dev.txt`, then `pytest`. They include attempts to change or delete the data.
+
+More detail: [free setup](docs/start_here.md), [enterprise setup](docs/enterprise_setup.md), [technical design](docs/technical_design.md), [business pitch](docs/business_pitch.md)
+
+## Folder structure
+
+```
+src/                  The app
+  ui.py               Chat and audit pages
+  orchestrator.py     The AI agent
+  agent_tools.py      Its three tools: fleet data, weather, procedures
+  easy.py             Free version: SQLite and built-in search
+  prompts/            The agent's instructions
+data/policy/          Procedure document (fictional)
+sql/ and scripts/     Enterprise version: security and data loading
+tests/                Automated tests
+docs/                 Setup guides and design
+```
+
+## Lessons
+
+- Start with what the user has to decide, then choose the tools.
+- Check the real data early. A dataset's description can be wrong.
+- Limit what an AI is able to do. Telling it to behave is not enough.
+- "I don't have that data" is a feature.
+
+## Next improvements
+
+- Test it with three dispatchers and fix what confuses them
+- Alerts when a reading breaks a limit, so nobody has to ask
+- A login for the live app
+- Run the enterprise version on AWS from start to finish
+
+## Data and credits
+
+The fleet data is a public [Kaggle dataset](https://www.kaggle.com/datasets/datasetengineer/logistics-and-supply-chain-dataset), not a real company's. The company and its procedures are fictional. If the download fails, the app uses synthetic data and says so in the sidebar.
+
+This started from Krish Naik's AI Forward Deployed Engineer project video. The free version, the read-only auditor login, the stricter query checks and the removal of the wind-based score were added on top.
