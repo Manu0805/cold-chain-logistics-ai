@@ -119,6 +119,6 @@ class SopSearch:
 def build_search(chunks: list[Document]) -> SopSearch:
     try:
         return SopSearch(chunks, Embedder())
-    except (ImportError, OSError, ValueError) as error:  # requests errors are OSErrors
+    except Exception as error:  # any model problem: keyword search still works
         print(f"Vector search unavailable ({type(error).__name__}); using keyword search.", file=sys.stderr)
         return SopSearch(chunks)

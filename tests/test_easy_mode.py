@@ -74,3 +74,14 @@ def test_audit_log_needs_the_right_password(fleet, monkeypatch):
     monkeypatch.setenv("AUDIT_PASSWORD", "right")
     assert audit.read_easy_log("wrong") is None
     assert audit.read_easy_log("right").empty
+
+
+def test_broken_model_falls_back_to_keyword_search(monkeypatch):
+    from src import retrieval
+
+    def broken():
+        raise AttributeError("incompatible library")
+
+    monkeypatch.setattr(retrieval, "Embedder", broken)
+    chunks = sop_search().chunks
+    assert "hold freight" in retrieval.build_search(chunks).search("hold freight at the port")[0].page_content
