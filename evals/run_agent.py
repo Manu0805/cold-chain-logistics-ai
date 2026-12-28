@@ -114,6 +114,8 @@ def main() -> None:
         with RESULTS.open("a", encoding="utf-8") as f:
             f.write(json.dumps(result, ensure_ascii=False) + "\n")
         print("PASS" if not problems else f"FAIL {problems}", "|", case["question"], flush=True)
+        if problems:
+            print(f"  tools: {result['tool_calls']}\n  answer: {answer}", flush=True)
 
     if results:
         write_report(results, len(cases))
