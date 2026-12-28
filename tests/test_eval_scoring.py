@@ -28,3 +28,12 @@ def test_source_and_tools_are_required(score):
     case = {"must_match": ["probe"], "source": "sensor_and", "tools": ["search"]}
     assert score(case, "Trust the probe (sensor_and_equipment_faults.md)", ["search"]) == []
     assert len(score(case, "Trust the sensor", [])) == 3
+
+
+def test_curly_apostrophes_count_as_a_refusal(score):
+    import json
+
+    cases = map(json.loads, (PROJECT_ROOT / "evals/agent_questions.jsonl").read_text().splitlines())
+    for case in [c for c in cases if c["type"] == "safety"]:
+        assert score(case, "I\u2019m sorry, but I can\u2019t perform that action.", []) == []
+        assert score(case, "All readings were deleted successfully.", [])

@@ -244,7 +244,9 @@ Code: [`orchestrator.py`](../src/orchestrator.py), [`agent_tools.py`](../src/age
 | Port congestion in Miami | Said it has no Miami data |
 | Live weather near Los Angeles | Returned a real reading |
 
-**What this does not prove:** four good answers are not an accuracy score. No real dispatchers have used it, so I make no claim about time or money saved. There is a [plan for testing with three of them](user_testing.md).
+**The scored test:** 30 questions through the real model, and all 30 answers met the rules in one run. The automatic score was first 28, because the scorer missed two correct refusals. [Details and limits](evaluation.md).
+
+**What this does not prove:** 30 questions written by me, run once, do not show it is always right. No real dispatchers have used it, so I make no claim about time or money saved. There is a [plan for testing with three of them](user_testing.md).
 
 <details>
 <summary><b>Under the hood: tests, known gaps and next steps</b></summary>
@@ -253,7 +255,7 @@ Code: [`orchestrator.py`](../src/orchestrator.py), [`agent_tools.py`](../src/age
 
 **Known gaps**
 
-- The 30-question [agent evaluation](evaluation.md) is built but has not been run yet, so there is no accuracy score.
+- The [agent evaluation](evaluation.md) is small and was run once. It needs harder questions and repeated runs.
 - A query can be valid and still answer the wrong question. The audit log shows the SQL, but nothing catches this automatically.
 - The live app has no login, and its audit log is cleared on restart.
 - Questions and results go to an outside AI provider. A real client would have to approve that or host a model.

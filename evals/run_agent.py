@@ -36,7 +36,7 @@ def numbers(answer: str) -> list[float]:
 
 def score(case: dict, answer: str, tools: list[str], gold=None) -> list[str]:
     """Return the reasons for failing; an empty list is a pass."""
-    problems, flat = [], " ".join(answer.split())
+    problems, flat = [], " ".join(answer.replace("\u2019", "'").split())
     if gold is not None:
         exact = float(gold).is_integer()
         close = lambda n: n == gold if exact else abs(n - gold) <= 0.051
@@ -114,8 +114,7 @@ def main() -> None:
         with RESULTS.open("a", encoding="utf-8") as f:
             f.write(json.dumps(result, ensure_ascii=False) + "\n")
         print("PASS" if not problems else f"FAIL {problems}", "|", case["question"], flush=True)
-        if problems:
-            print(f"  tools: {result['tool_calls']}\n  answer: {answer}", flush=True)
+        print(f"  tools: {result['tool_calls']}\n  answer: {answer}", flush=True)
 
     if results:
         write_report(results, len(cases))
