@@ -4,6 +4,8 @@
 
 **[Try the live app](https://cold-chain-logistics-ai-manu.streamlit.app/)** (free hosting, so it may take a minute to wake up)
 
+**[Read the case study](docs/case_study.md)**: problem, data, solution, architecture and agent, in plain words with the technical detail underneath
+
 ![The app's start page, with example questions](docs/images/app.png)
 
 ## The problem
@@ -57,7 +59,7 @@ The agent picks which sources it needs, reads the results, and can go back for m
 | When a source is down, the assistant says so | A missing answer is safer than an invented one |
 | No "congestion score" based on wind speed, unlike the original tutorial | The procedures say to divert trucks above a congestion level of 7, so a made-up score could reroute real cargo |
 
-**Biggest challenge:** the dataset is described as Southern California, but its coordinates cover most of the United States. That only showed up when the real data was loaded, and the assistant's instructions had to be corrected so it would not mislead people about location.
+**Biggest challenge:** the data looked clean but was not what it claimed. It is described as Southern California, yet it covers most of the United States, and only 4.9% of readings are in the safe temperature range. The assistant's instructions had to be corrected so it would not mislead people. [See the data findings](docs/case_study.md#2-a-closer-look-at-the-data).
 
 ## Tech stack
 
