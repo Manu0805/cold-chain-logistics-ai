@@ -1,6 +1,6 @@
 name: Evaluate the AI agent
 
-# Started by hand, because it uses about 80 requests of the model's daily quota.
+# Started by hand, because it uses about 130 requests of the model's daily quota.
 on:
   workflow_dispatch:
 
