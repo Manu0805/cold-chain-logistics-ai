@@ -118,6 +118,8 @@ def main() -> None:
     if results:
         write_report(results, len(cases))
         print(f"\n{REPORT.read_text(encoding='utf-8')}")
+    if len(results) < len(cases):
+        sys.exit(f"Incomplete: {len(results)} of {len(cases)} questions run. Run again to continue.")
 
 
 if __name__ == "__main__":

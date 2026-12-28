@@ -32,4 +32,4 @@ Rules check the answers, not another AI, and the scorer has its own tests.
 
 **Status: not run yet.** The score will be published in `evals/results/`, with every failure listed.
 
-Run it with `python evals/run_agent.py`.
+Run it with `python evals/run_agent.py`, or from GitHub: Actions > Evaluate the AI agent. That needs a repository secret named `GROQ_API_KEY`.
