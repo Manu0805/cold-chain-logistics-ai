@@ -61,16 +61,25 @@ The agent picks which sources it needs, reads the results, and can go back for m
 
 **Biggest challenge:** the data looked clean but was not what it claimed. It is described as Southern California, yet it covers most of the United States, and only 4.9% of readings are in the safe temperature range. The assistant's instructions had to be corrected so it would not mislead people. [See the data findings](docs/case_study.md#2-a-closer-look-at-the-data).
 
+## Evidence
+
+| Question | Answer so far |
+|---|---|
+| Does it find the right procedure? | In the top 5 results for **91%** of 32 test questions, against 62% for keyword search |
+| Can the AI change data? | No. The database refused all 11 forbidden actions tried on SQL Server |
+| Are its answers right? | The [30-question test](docs/evaluation.md) is built; the score is not in yet |
+| Do dispatchers find it useful? | Not tested yet. [Here is the plan](docs/user_testing.md) |
+
 ## Tech stack
 
-Python, LangGraph, Streamlit, SQL (SQLite and SQL Server), Groq, Open-Meteo, pytest
+Python, LangGraph, Streamlit, SQL (SQLite and SQL Server), vector search (MiniLM on ONNX Runtime), Groq, Open-Meteo, pytest, GitHub Actions
 
 There are two versions:
 
 | | Free version (live) | Enterprise version |
 |---|---|---|
 | Fleet data | SQLite, read-only | SQL Server with a restricted login |
-| Procedure search | Built in | Pinecone vector search |
+| Procedure search | In-memory vector search | Pinecone vector search |
 | AI model | Groq | DeepSeek, OpenAI or Groq |
 | Hosting | Streamlit Community Cloud | AWS EC2 |
 | Status | Running | Database and security tested. Pinecone and AWS are written but not yet run. |
@@ -100,10 +109,12 @@ src/                  The app
   ui.py               Chat and audit pages
   orchestrator.py     The AI agent
   agent_tools.py      Its three tools: fleet data, weather, procedures
-  easy.py             Free version: SQLite and built-in search
+  easy.py             Free version: SQLite data and settings
+  retrieval.py        Procedure search
   prompts/            The agent's instructions
-data/policy/          Procedure document (fictional)
+data/policy/          Six procedure documents (fictional)
 sql/ and scripts/     Enterprise version: security and data loading
+evals/                Test questions and scoring
 tests/                Automated tests
 docs/                 Setup guides and design
 ```
@@ -117,6 +128,7 @@ docs/                 Setup guides and design
 
 ## Next improvements
 
+- Run the 30-question agent test and fix what fails
 - Test it with three dispatchers and fix what confuses them
 - Alerts when a reading breaks a limit, so nobody has to ask
 - A login for the live app

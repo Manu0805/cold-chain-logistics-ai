@@ -111,7 +111,17 @@ The risk is reduced by exposing one table with readable names, describing units 
 
 **Why not vector search over the table?** Similarity search finds rows that *look like* a question. It cannot count or average 32,065 of them.
 
-**Documents.** The live rulebook is about 1,300 characters, so the free version passes all of it to the model. Search would add a way to miss a rule, with no benefit at that size. The enterprise version has a vector pipeline: Markdown split by heading, PDFs by page, tables by row, 600-character chunks with 60 overlap, and file hashes so changed or deleted rules do not leave old versions behind.
+**Documents (RAG).** Files are split by structure: Markdown by heading, PDFs by page, tables by row, then into 600-character chunks with 60 overlap. Each chunk is embedded with its document title and headings in front, so "Call the driver" still carries its context. The agent gets the top 5 chunks with their source.
+
+I compared three search methods on 32 everyday questions:
+
+| Method | Right section in the top 5 |
+|---|---|
+| Keyword | 62% |
+| Keyword and vectors combined | 88% |
+| **Vectors (used)** | **91%** |
+
+The enterprise version stores vectors in Pinecone and uses file hashes, so changed or deleted rules do not leave old versions behind. [Full evaluation](evaluation.md).
 
 **Two layers of protection against harmful queries**
 
@@ -148,8 +158,10 @@ If the logbook cannot be written, the assistant does not answer. If the weather 
 | Interface | Streamlit | Streamlit |
 | Agent | LangGraph, Groq `gpt-oss-120b` | LangGraph, DeepSeek, OpenAI or Groq |
 | Fleet data | SQLite opened read-only, attaching other files disabled, 15-second query limit | SQL Server view, with a login denied access to the base table |
-| Rules | Whole document | Pinecone, BGE-M3 embeddings |
+| Rules | In-memory vector search, MiniLM embeddings (ONNX) | Pinecone, BGE-M3 embeddings |
 | Audit log | Separate SQLite file | Table the agent can add to but not read or change |
+| Usage limits | 20 questions per session, 500 characters each | Same |
+| Tests on every push | Unit tests and a search quality gate | SQL Server tests run by hand |
 | Deployment | Streamlit Community Cloud | EC2, systemd, manual GitHub Actions workflow |
 
 | Failure | Behaviour |
@@ -232,7 +244,7 @@ Code: [`orchestrator.py`](../src/orchestrator.py), [`agent_tools.py`](../src/age
 | Port congestion in Miami | Said it has no Miami data |
 | Live weather near Los Angeles | Returned a real reading |
 
-**What this does not prove:** four good answers are not an accuracy score. No real dispatchers have used it, so I make no claim about time or money saved.
+**What this does not prove:** four good answers are not an accuracy score. No real dispatchers have used it, so I make no claim about time or money saved. There is a [plan for testing with three of them](user_testing.md).
 
 <details>
 <summary><b>Under the hood: tests, known gaps and next steps</b></summary>
@@ -241,7 +253,7 @@ Code: [`orchestrator.py`](../src/orchestrator.py), [`agent_tools.py`](../src/age
 
 **Known gaps**
 
-- No scored evaluation set. Next: 30 to 50 questions with known answers, checked on every change.
+- The 30-question [agent evaluation](evaluation.md) is built but has not been run yet, so there is no accuracy score.
 - A query can be valid and still answer the wrong question. The audit log shows the SQL, but nothing catches this automatically.
 - The live app has no login, and its audit log is cleared on restart.
 - Questions and results go to an outside AI provider. A real client would have to approve that or host a model.

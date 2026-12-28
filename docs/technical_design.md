@@ -1,6 +1,6 @@
 # Technical design
 
-This describes enterprise mode. Easy mode swaps SQL Server for a read-only SQLite file, Pinecone for built-in search (small SOPs are given to the agent whole), and database logins for one audit password.
+This describes enterprise mode. Easy mode swaps SQL Server for a read-only SQLite file, Pinecone for in-memory vector search with a small ONNX model, and database logins for one audit password.
 
 ## Problem
 
