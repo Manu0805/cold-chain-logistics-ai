@@ -1,0 +1,32 @@
+{"question": "The strawberries are reading 6 degrees, what now?", "file": "cold_chain_incident", "section": "Critical Breach Protocol|Fresh Perishables"}
+{"question": "What temperature range is safe for fresh produce?", "file": "cold_chain_incident", "section": "Fresh Perishables"}
+{"question": "The truck with salad is running over an hour late and too warm. Where does it go?", "file": "cold_chain_incident", "section": "Critical Breach Protocol"}
+{"question": "The harbour is jammed, do we wait there?", "file": "cold_chain_incident", "section": "Route Congestion"}
+{"question": "Who can I reroute a truck without asking?", "file": "cold_chain_incident", "section": "Tier 1"}
+{"question": "When does my boss need to be involved in a risky shipment?", "file": "cold_chain_incident", "section": "Tier 2"}
+{"question": "How cold must ice cream be kept?", "file": "product_temperature", "section": "Frozen Goods"}
+{"question": "Some frozen fish thawed a bit, can we freeze it again?", "file": "product_temperature", "section": "Frozen Goods"}
+{"question": "Insulin was at 9 degrees for two minutes. Is that a problem?", "file": "product_temperature", "section": "Vaccines"}
+{"question": "Can I hand over vaccines after a temperature alarm?", "file": "product_temperature", "section": "Vaccines"}
+{"question": "Can roses travel with bananas?", "file": "product_temperature", "section": "Cut Flowers"}
+{"question": "Why is there white bloom and moisture on the candy bars?", "file": "product_temperature", "section": "Chocolate"}
+{"question": "One trailer, but both frozen pizza and lettuce to ship. What do I do?", "file": "product_temperature", "section": "Mixed Loads"}
+{"question": "The reading went from 2 to 19 degrees in one step. Is the thermometer broken?", "file": "sensor_and", "section": "Suspected Sensor Error"}
+{"question": "Handheld says 3 but the truck says 8. Which one do I believe?", "file": "sensor_and", "section": "Suspected Sensor Error"}
+{"question": "A truck has gone silent for half an hour", "file": "sensor_and", "section": "Lost Signal"}
+{"question": "The cooling has died completely on the motorway", "file": "sensor_and", "section": "Refrigeration Unit Failure"}
+{"question": "How often are thermometers checked for accuracy?", "file": "sensor_and", "section": "Calibration"}
+{"question": "How long can someone drive before resting?", "file": "driver_safety", "section": "Breaks"}
+{"question": "The driver says they can barely keep their eyes open", "file": "driver_safety", "section": "Fatigue"}
+{"question": "There has been a crash, what is the first thing to do?", "file": "driver_safety", "section": "Accidents"}
+{"question": "Can I phone a driver who is on the road?", "file": "driver_safety", "section": "Mobile Phones"}
+{"question": "Gusts of 70 km/h are forecast and the trailer is empty", "file": "weather_and", "section": "High Wind"}
+{"question": "It is 41 degrees outside and we are about to load", "file": "weather_and", "section": "Extreme Heat"}
+{"question": "Do trucks need chains in January?", "file": "weather_and", "section": "Snow and Ice"}
+{"question": "The detour would take three extra hours. Who decides?", "file": "weather_and", "section": "Road Closures"}
+{"question": "We will arrive 45 minutes behind schedule, who should hear about it?", "file": "delivery_and", "section": "Late Deliveries"}
+{"question": "The shop will not accept the goods", "file": "delivery_and", "section": "Refused Deliveries"}
+{"question": "What paperwork does the driver need at drop-off?", "file": "delivery_and", "section": "Proof of Delivery"}
+{"question": "A pallet was crushed, how long do we have to report it?", "file": "delivery_and", "section": "Damaged Goods"}
+{"question": "How many years do we store medicine temperature logs?", "file": "delivery_and", "section": "Records"}
+{"question": "Which claims are passed to insurance?", "file": "delivery_and", "section": "Damaged Goods"}

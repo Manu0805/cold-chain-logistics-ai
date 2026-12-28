@@ -10,3 +10,6 @@ openpyxl
 pypdf
 python-dotenv
 requests
+numpy
+onnxruntime
+tokenizers

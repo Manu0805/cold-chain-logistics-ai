@@ -106,3 +106,23 @@ def test_audit_page_rejects_a_bad_login(database, monkeypatch):
     app.text_input[1].set_value("wrong")
     next(b for b in app.button if b.label == "Load logs").click().run()
     assert app.error and not app.dataframe
+
+
+def test_feedback_is_saved(database, monkeypatch):
+    saved = []
+    monkeypatch.setattr(audit, "write_step", lambda session, step: saved.append(step))
+    app = start_ui(monkeypatch)
+    app.chat_input[0].set_value("How many readings?").run()
+    next(r for r in app.radio if r.label == "Your answer").set_value("Partly")
+    next(b for b in app.button if b.label == "Send feedback").click().run()
+    assert not app.exception
+    assert saved[-1]["content"]["helped"] == "Partly"
+    assert saved[-1]["content"]["question"] == "How many readings?"
+    assert not any(b.label == "Send feedback" for b in app.button)
+
+
+def test_session_question_limit(monkeypatch):
+    app = start_ui(monkeypatch)
+    app.session_state.messages = [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}] * 20
+    app.run()
+    assert not app.chat_input and app.info

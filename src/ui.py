@@ -24,6 +24,8 @@ from src import audit, easy
 from src.config import easy_mode
 from src.orchestrator import build_agent, llm_name, stream_steps
 
+MAX_QUESTIONS = 20  # per session, so one visitor cannot use up the shared model quota
+MAX_LENGTH = 500
 CHAT, AUDIT = "Dispatch console", "Security & audit logs"
 EXAMPLES = [
     "How many high-risk readings were there in the first 15 days of January 2024?",
@@ -47,6 +49,7 @@ def fleet_data_source() -> str:
 def new_session() -> None:
     st.session_state.thread_id = str(uuid.uuid4())
     st.session_state.messages = []
+    st.session_state.rated = set()
 
 
 def show_step(step: dict) -> None:
@@ -93,6 +96,31 @@ def answer(question: str) -> dict:
     return {"role": "assistant", "content": reply, "steps": steps}
 
 
+def show_feedback() -> None:
+    """Ask about the latest answer and store the reply in the audit log."""
+    turn = len(st.session_state.messages)
+    if turn in st.session_state.rated:
+        st.caption("Thanks for your feedback.")
+        return
+    with st.form(f"feedback_{st.session_state.thread_id}_{turn}"):
+        st.write("Did this answer help you decide what to do?")
+        vote = st.radio("Your answer", ["Yes", "Partly", "No"], index=None, horizontal=True, label_visibility="collapsed")
+        comment = st.text_input("What was missing or confusing? (optional)", max_chars=MAX_LENGTH)
+        sent = st.form_submit_button("Send feedback")
+    if sent and vote:
+        try:
+            audit.write_step(
+                st.session_state.thread_id,
+                {"node": "feedback", "tool": None, "content": {
+                    "question": st.session_state.messages[-2]["content"], "helped": vote, "comment": comment}},
+            )
+        except SQLAlchemyError:
+            st.error("Your feedback could not be saved.")
+            return
+        st.session_state.rated.add(turn)
+        st.rerun()
+
+
 def chat_page() -> None:
     st.title("Cold Chain Assistant")
     st.caption("Ask about fleet temperatures, delays, risk, live weather or company procedure.")
@@ -104,7 +132,13 @@ def chat_page() -> None:
                         show_step(step)
             st.markdown(entry["content"])
 
-    question = st.chat_input("Ask a question")
+    if st.session_state.messages:
+        show_feedback()
+    asked = sum(m["role"] == "user" for m in st.session_state.messages)
+    if asked >= MAX_QUESTIONS:
+        st.info("You have reached the question limit for this session. Thank you for trying the demo.")
+        return
+    question = st.chat_input("Ask a question", max_chars=MAX_LENGTH)
     if not st.session_state.messages and not question:
         for example in EXAMPLES:
             if st.button(example):

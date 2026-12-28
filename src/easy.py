@@ -1,9 +1,7 @@
 """Easy mode: SQLite files and built-in SOP search, so only one free API key is needed."""
 
 import io
-import math
 import os
-import re
 import sqlite3
 import time
 import zipfile
@@ -119,25 +117,16 @@ def data_source() -> str:
 
 
 @lru_cache(maxsize=1)
-def _sop_chunks():
-    return [c for p in sorted(POLICY_DIR.iterdir()) if p.suffix.lower() in SUPPORTED for c in parse_and_chunk(p)]
+def _sop_search():
+    from src.retrieval import build_search
+
+    return build_search(
+        [c for p in sorted(POLICY_DIR.iterdir()) if p.suffix.lower() in SUPPORTED for c in parse_and_chunk(p)]
+    )
 
 
-def _words(value: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9]+", value.lower()))
-
-
-def search_sop(question: str, limit: int = 12) -> list:
-    """Small SOPs are returned whole, so nothing is missed. Larger sets are ranked by
-    shared words, with rare words counting more."""
-    chunks = _sop_chunks()
-    if len(chunks) <= limit:
-        return list(chunks)
-    bags = [_words(c.page_content) for c in chunks]
-    weight = {w: math.log(len(bags) / n) for w in _words(question) if (n := sum(w in b for b in bags))}
-    scores = [sum(weight[w] for w in weight if w in bag) for bag in bags]
-    ranked = sorted(range(len(chunks)), key=lambda i: -scores[i])
-    return [chunks[i] for i in ranked[:limit] if scores[i] > 0]
+def search_sop(question: str) -> list:
+    return _sop_search().search(question)
 
 
 def audit_password() -> str:

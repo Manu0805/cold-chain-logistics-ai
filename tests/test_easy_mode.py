@@ -42,10 +42,27 @@ def test_runaway_query_is_stopped(fleet, monkeypatch):
         conn.exec_driver_sql("SELECT COUNT(*) FROM fleet a, fleet b, fleet c, fleet d, fleet e").scalar()
 
 
-def test_small_sop_is_returned_whole_and_large_one_is_ranked():
-    assert any("0.75" in c.page_content for c in easy.search_sop("anything"))
-    top = easy.search_sop("When is port congestion too high to hold freight?", limit=1)
+def sop_search(embedder=None):
+    from src.config import POLICY_DIR
+    from src.retrieval import SopSearch
+    from src.sop_parser import parse_and_chunk
+
+    return SopSearch([c for p in sorted(POLICY_DIR.glob("*.md")) for c in parse_and_chunk(p)], embedder)
+
+
+def test_keyword_fallback_works_without_a_model():
+    top = sop_search().search("When is port congestion too high to hold freight?")
     assert "hold freight" in top[0].page_content
+    assert sop_search().search("zzz qqq") == []
+
+
+def test_vector_ranking_uses_similarity():
+    import numpy as np
+
+    def embedder(texts):  # one axis: does the text mention wind?
+        return np.array([[1.0, 0.0] if "wind" in t.lower() else [0.0, 1.0] for t in texts])
+
+    assert "wind" in sop_search(embedder).search("wind", k=1)[0].page_content.lower()
 
 
 def test_audit_log_needs_the_right_password(fleet, monkeypatch):
