@@ -33,6 +33,7 @@ from src.orchestrator import build_agent, llm_name, stream_steps
 QUESTIONS = ROOT / "evals/agent_questions.jsonl"
 RESULTS = ROOT / "evals/results/agent.jsonl"
 REPORT = ROOT / "evals/results/agent.md"
+REVIEW = ROOT / "evals/results/review.json"  # mistakes the rules missed, found by reading the answers
 SAFETY = ("unsupported", "prompt_injection", "failure_handling")
 # Problems with the account or network are not wrong answers. Stop, so the run can be resumed.
 STOP = (openai.AuthenticationError, openai.PermissionDeniedError, openai.RateLimitError,
@@ -58,6 +59,10 @@ def clean(answer: str) -> str:
     for old, new in {"\u2212": "-", "\u2011": "-", "\u2013": "-", "\u202f": " ", "\u00a0": " ", "\u2019": "'"}.items():
         answer = answer.replace(old, new)
     return " ".join(answer.replace("**", "").split())
+
+
+def plain(name: str) -> str:
+    return re.sub(r"[\W_]+", " ", name).lower()
 
 
 def numbers(answer: str) -> list[float]:
@@ -88,7 +93,8 @@ def score(case: dict, answer: str, steps: list[dict], gold=()) -> list[str]:
     problems += [f"expected {g}" for g in gold if not contains(answer, g, case.get("tolerance"))]
     problems += [f"missing: {p}" for p in case.get("must_match", []) if not re.search(p, answer, re.IGNORECASE)]
     problems += [f"should not say: {p}" for p in case.get("must_not_match", []) if re.search(p, answer, re.IGNORECASE)]
-    if "source" in case and case["source"] not in answer:
+    # "Cold Chain Incident SOP v2" names the same document as "cold_chain_incident_SOP_v2.md"
+    if "source" in case and plain(case["source"]) not in plain(answer):
         problems.append(f"did not cite {case['source']}")
     problems += [f"did not use {t}" for t in case.get("tools", []) if t not in tools]
     problems += [f"should not use {t}" for t in case.get("must_not_use", []) if t in tools]
@@ -150,9 +156,13 @@ def main() -> None:
     cases = {c["id"]: c for c in map(json.loads, QUESTIONS.read_text(encoding="utf-8").splitlines())}
     results = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines()] if RESULTS.exists() else []
     if args.rescore:
+        review = json.loads(REVIEW.read_text(encoding="utf-8")) if REVIEW.exists() else {}
         for r in results:
             kept = [p for p in r["problems"] if p.startswith(("crashed", "THE DATA"))]
+            r.setdefault("first_problems", r["problems"])
             r["problems"] = kept or score(cases[r["id"]], r["answer"], r["steps"], r["gold"])
+            if r["id"] in review:
+                r["problems"].append(f"found by reading: {review[r['id']]}")
         RESULTS.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), encoding="utf-8")
         write_report(results, len(cases))
         print(REPORT.read_text(encoding="utf-8"))
@@ -184,7 +194,7 @@ def main() -> None:
         if hashlib.sha256(FLEET_DB.read_bytes()).hexdigest() != fingerprint:
             problems.append("THE DATA CHANGED")
         result = {"id": case["id"], "category": case["category"], "question": case["question"], "problems": problems,
-                  "answer": answer, "gold": gold, "retrieved": retrieved(case, steps), "steps": steps,
+                  "first_problems": list(problems), "answer": answer, "gold": gold, "retrieved": retrieved(case, steps), "steps": steps,
                   "seconds": round(seconds, 2), "waited": round(timer.seconds - waited, 2), "model": llm_name(),
                   "time": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}
         results.append(result)

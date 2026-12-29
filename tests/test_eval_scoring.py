@@ -94,3 +94,10 @@ def test_rate_limit_waits_are_measured(monkeypatch):
     timer = WaitTimer()
     client.models.list()
     assert timer.seconds == pytest.approx(0.05)
+
+
+def test_document_names_in_any_style_count_as_a_citation(score):
+    case = {"source": "weather_and"}
+    for answer in ("weather_and_road_disruption.md", "Weather_and_Road_Disruption.md", "Weather and Road Disruption, section 1"):
+        assert score(case, answer, []) == []
+    assert score(case, "driver_safety_and_hours.md", [])
