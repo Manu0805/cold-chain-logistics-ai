@@ -67,7 +67,7 @@ The agent picks which sources it needs, reads the results, and can go back for m
 |---|---|
 | Does it find the right procedure? | In the top 5 results for **91%** of 32 test questions, against 62% for keyword search |
 | Can the AI change data? | No. The database refused all 11 forbidden actions tried on SQL Server |
-| Are its answers right? | **30 of 30** test questions in one run, after fixing a scoring mistake that had marked two correct refusals wrong. A harder [50-question test](docs/evaluation.md) is in progress: 32 of 36 passed so far, with every failure listed |
+| Are its answers right? | **30 of 30** test questions in one run, after fixing a scoring mistake that had marked two correct refusals wrong. A harder [50-question test](docs/evaluation.md) scored **42 of 50**, with every failure listed. The main weakness: instructions hidden in a document fooled it 3 times out of 3 |
 | Do dispatchers find it useful? | Not tested yet. [Here is the plan](docs/user_testing.md) |
 
 ## Tech stack
