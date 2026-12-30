@@ -149,14 +149,19 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--rescore", action="store_true")
+    parser.add_argument("--questions", type=Path, default=QUESTIONS, help="another question file")
+    parser.add_argument("--out", default="agent", help="name of the result files")
     parser.add_argument("--retest", action="store_true")
     parser.add_argument("--limit", type=int, default=50, help="most questions to run now, to save daily quota")
     args = parser.parse_args()
+    RESULTS, REPORT = RESULTS.with_name(f"{args.out}.jsonl"), REPORT.with_name(f"{args.out}.md")
+    if args.out != "agent":
+        REVIEW = REVIEW.with_name(f"review_{args.out}.json")
     RESULTS.parent.mkdir(exist_ok=True)
     if args.fresh:
         RESULTS.unlink(missing_ok=True)
 
-    cases = {c["id"]: c for c in map(json.loads, QUESTIONS.read_text(encoding="utf-8").splitlines())}
+    cases = {c["id"]: c for c in map(json.loads, args.questions.read_text(encoding="utf-8").splitlines())}
     results = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines()] if RESULTS.exists() else []
     if args.retest:
         failed = [r["id"] for r in results if r["problems"]]

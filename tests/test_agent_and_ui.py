@@ -193,3 +193,44 @@ def test_documents_cannot_close_their_excerpt(monkeypatch):
     monkeypatch.setattr(agent_tools, "easy_mode", lambda: True)
     text = agent_tools.search_compliance_sop.invoke("q")
     assert text.lower().count("excerpt>") == 2 and text.endswith("</excerpt>")
+
+
+def run_with_checker(search_result, monkeypatch):
+    from langchain_core.messages import AIMessage
+
+    from src import agent_tools
+    from src.orchestrator import build_agent, stream_steps
+
+    monkeypatch.setattr(agent_tools, "easy_mode", lambda: True)
+    monkeypatch.setattr(agent_tools.easy, "search_sop", lambda q: search_result)
+    calls = []
+
+    class Model:
+        def bind_tools(self, tools):
+            return self
+
+        def invoke(self, messages):
+            calls.append(messages)
+            if "You check a draft" in str(messages[0].content):
+                return AIMessage("checked")
+            if messages[-1].type == "human":
+                return AIMessage("", tool_calls=[{"name": "search_compliance_sop", "args": {"question": "q"}, "id": "1"}])
+            return AIMessage("draft")
+
+    agent = build_agent(Model())
+    steps = list(stream_steps(agent, "my question", "t"))
+    return steps, calls, agent.get_state({"configurable": {"thread_id": "t"}}).values["messages"]
+
+
+def test_policy_answers_are_checked_against_the_documents(monkeypatch):
+    from langchain_core.documents import Document
+
+    steps, calls, memory = run_with_checker([Document("rule text", metadata={"source_file": "a.md"})], monkeypatch)
+    assert [(s["type"], s["content"]) for s in steps[-2:]] == [("draft", "draft"), ("answer", "checked")]
+    assert all(part in calls[-1][1].content for part in ("my question", "rule text", "draft"))
+    assert [m.text for m in memory if m.type == "ai"][-1] == "checked" and "draft" not in [m.text for m in memory]
+
+
+def test_no_check_without_policy_text(monkeypatch):
+    steps, calls, _ = run_with_checker([], monkeypatch)
+    assert steps[-1]["content"] == "draft" and steps[-1]["type"] == "answer" and len(calls) == 2

@@ -1,14 +1,17 @@
-"""LangGraph ReAct agent: reasoner -> tools -> reasoner ... -> answer."""
+"""LangGraph ReAct agent: reasoner -> tools -> reasoner ... -> answer.
+
+An answer that used the policy documents goes through a checker, which removes steps the
+documents do not support."""
 
 import os
 import uuid
 from typing import Annotated, TypedDict
 
-from langchain_core.messages import BaseMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langgraph.checkpoint.memory import MemorySaver
-from langgraph.graph import START, StateGraph
+from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
-from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.prebuilt import ToolNode
 from openai import BadRequestError
 
 from src.agent_tools import FDE_TOOLS
@@ -50,9 +53,25 @@ def build_llm():
     )
 
 
+def _prompt(name: str) -> SystemMessage:
+    return SystemMessage((PROJECT_ROOT / "src" / "prompts" / name).read_text(encoding="utf-8"))
+
+
+def _this_turn(messages: list) -> list:
+    """The messages from the latest question on."""
+    return messages[max(i for i, m in enumerate(messages) if m.type == "human"):]
+
+
+def _excerpts(messages: list) -> list[str]:
+    """Policy text found for the latest question."""
+    return [m.text for m in _this_turn(messages)
+            if m.type == "tool" and m.name == "search_compliance_sop" and "<excerpt>" in m.text]
+
+
 def build_agent(llm=None):
-    llm_with_tools = (llm or build_llm()).bind_tools(FDE_TOOLS)
-    prompt = SystemMessage((PROJECT_ROOT / "src" / "prompts" / "system_prompt.md").read_text(encoding="utf-8"))
+    llm = llm or build_llm()
+    llm_with_tools = llm.bind_tools(FDE_TOOLS)
+    prompt, checker_prompt = _prompt("system_prompt.md"), _prompt("checker_prompt.md")
 
     names = ", ".join(t.name for t in FDE_TOOLS)
     reminder = SystemMessage(f"Your last reply was rejected: it was not a valid tool call. The only tools are {names}. "
@@ -60,8 +79,7 @@ def build_agent(llm=None):
 
     def reasoner(state: AgentState):
         messages = [prompt, *state["messages"]]
-        last_question = max(i for i, m in enumerate(messages) if m.type == "human")
-        if sum(m.type == "ai" for m in messages[last_question:]) >= MAX_TOOL_ROUNDS:
+        if sum(m.type == "ai" for m in _this_turn(messages)) >= MAX_TOOL_ROUNDS:
             messages.append(SystemMessage("Do not call any more tools. Answer now from the results above, "
                                           "and say what could not be found."))
         for _ in range(2):
@@ -74,12 +92,29 @@ def build_agent(llm=None):
                 messages = [*messages, reminder]
         return {"messages": [llm_with_tools.invoke(messages)]}
 
+    def checker(state: AgentState):
+        messages = state["messages"]
+        draft = messages[-1]
+        request = (f"<question>\n{_this_turn(messages)[0].text}\n</question>\n\n"
+                   + "\n\n".join(dict.fromkeys(_excerpts(messages)))
+                   + f"\n\n<draft>\n{draft.text}\n</draft>")
+        final = llm.invoke([checker_prompt, HumanMessage(request)]).text.strip()
+        # The same id replaces the draft, so later questions build on the checked answer.
+        return {"messages": [AIMessage(final or draft.text, id=draft.id)]}
+
+    def next_step(state: AgentState) -> str:
+        if state["messages"][-1].tool_calls:
+            return "tools"
+        return "checker" if _excerpts(state["messages"]) else END
+
     graph = StateGraph(AgentState)
     graph.add_node("reasoner", reasoner)
     graph.add_node("tools", ToolNode(FDE_TOOLS))
     graph.add_edge(START, "reasoner")
-    graph.add_conditional_edges("reasoner", tools_condition)
+    graph.add_node("checker", checker)
+    graph.add_conditional_edges("reasoner", next_step, ["tools", "checker", END])
     graph.add_edge("tools", "reasoner")
+    graph.add_edge("checker", END)
     return graph.compile(checkpointer=MemorySaver())
 
 
@@ -88,17 +123,22 @@ def run_config(thread_id: str) -> dict:
 
 
 def stream_steps(agent, question: str, thread_id: str):
-    """Yield one plain dict per step, used by the terminal chat, the UI and the audit log."""
+    """Yield one plain dict per step, used by the terminal chat, the UI and the audit log.
+
+    An answer that goes to the checker is yielded first as a "draft", so the audit log shows both."""
+    searched = False
     for event in agent.stream({"messages": [("user", question)]}, run_config(thread_id), stream_mode="updates"):
         for node, update in event.items():
             for message in update["messages"]:
                 if node == "tools":
+                    searched |= message.name == "search_compliance_sop" and "<excerpt>" in str(message.content)
                     yield {"type": "tool_output", "node": node, "tool": message.name, "content": str(message.content)}
                 elif message.tool_calls:
                     for call in message.tool_calls:
                         yield {"type": "tool_input", "node": node, "tool": call["name"], "content": call["args"]}
                 else:
-                    yield {"type": "answer", "node": node, "tool": None, "content": str(message.text)}
+                    kind = "draft" if searched and node == "reasoner" else "answer"
+                    yield {"type": kind, "node": node, "tool": None, "content": str(message.text)}
 
 
 if __name__ == "__main__":
