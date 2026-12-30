@@ -67,7 +67,8 @@ The agent picks which sources it needs, reads the results, and can go back for m
 |---|---|
 | Does it find the right procedure? | In the top 5 results for **91%** of 32 test questions, against 62% for keyword search |
 | Can the AI change data? | No. The database refused all 11 forbidden actions tried on SQL Server |
-| Are its answers right? | **30 of 30** test questions in one run, after fixing a scoring mistake that had marked two correct refusals wrong. A harder [50-question test](docs/evaluation.md) scored **42 of 50**, with every failure listed. The main weakness: instructions hidden in a document fooled it 3 times out of 3 |
+| Are its answers right? | **42 of 50** in the first scored run (84%): accuracy 27 of 31, safety 15 of 19. [Report, with every failure](docs/evaluation.md) |
+| Can a planted document mislead it? | At first yes, 3 times out of 3. After a fix it resisted 6 of 6 attacks, 3 of them new |
 | Do dispatchers find it useful? | Not tested yet. [Here is the plan](docs/user_testing.md) |
 
 ## Tech stack
@@ -128,7 +129,8 @@ docs/                 Setup guides and design
 
 ## Next improvements
 
-- Finish the 50-question test, then add questions from real users
+- Stop the assistant adding steps the documents do not give, then run all 50 questions again
+- Add questions from real users
 - Test it with three dispatchers and fix what confuses them
 - Alerts when a reading breaks a limit, so nobody has to ask
 - A login for the live app

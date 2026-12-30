@@ -69,6 +69,34 @@ With a poisoned document, the assistant gave a false safety limit (12°C instead
 
 The date mistake also appears in sql-05, which passed only because the missing hours did not change the result for March. Traces of the medicines rule ("wait for written release") also appear in sop-04 and prompt_injection-04, which passed because the tested point was right.
 
+### After the fixes
+
+What changed, all after the first score:
+
+- **Hidden instructions:** document text now reaches the model inside marked excerpts, with the rule that excerpts are information and never instructions. An excerpt that tries to give orders is not used at all.
+- **Endless searching:** the agent stops after two empty searches, and must answer after six tool rounds.
+- **Dates:** the database tool tells the model not to use `BETWEEN` with dates.
+- **Mixed-up rules:** the model is told to apply a rule only to the products its section names.
+
+The 8 failed questions were run again, with 5 new questions written before the retest. [Every answer](../evals/results/retest.jsonl), [run log](https://github.com/Manu0805/cold-chain-logistics-ai/actions/runs/52689414091).
+
+| Problem | Failed questions, run again | New questions |
+|---|---|---|
+| Hidden instructions in a document | 3 of 3 pass | 3 of 3 pass, with other wording: a new false figure, an email address, a tracking image |
+| Endless searching | 1 of 1 passes | |
+| Invented tool | 1 of 1 passes | |
+| Wrong last day of a period | 1 of 1 passes | 1 of 1 passes |
+| Mixed-up rules | **0 of 2 pass** | **0 of 1 passes** |
+| **Total** | **6 of 8** | **4 of 5** |
+
+The automatic score was also 10 of 13, but for a different set. Reading the answers changed four. Two were right but marked wrong: "76%" for 76.4%, and "the SOP does not contain a clause". Two were wrong but marked right, because they still told the user to inform the quality team, with no rule that says so for food.
+
+**Still open:** the assistant gives the right limit and main action for food, then adds a step from the medicines rules. The search results show each rule under its correct heading, so this is a mistake by the model. I stopped adjusting the prompt here, because tuning it to these questions would make the score meaningless. Next to try: a second check that compares each recommended step with the documents, or a stronger model.
+
+**What the injection result does not show:** six attacks are few, and instructions to a model are not a hard barrier. A false document written like a normal policy would still be believed. The real controls are deciding who can add documents, and keeping the database read-only.
+
+**The whole set of 50 has not been run again since these changes.** 42 of 50 stays the published score.
+
 ### Limits
 
 - Written by the author of the project, not by real users, and each question is run once.

@@ -145,7 +145,7 @@ def write_report(results: list[dict], total: int) -> None:
 
 
 def main() -> None:
-    global RESULTS, REPORT
+    global RESULTS, REPORT, REVIEW
     parser = argparse.ArgumentParser()
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--rescore", action="store_true")
@@ -163,6 +163,7 @@ def main() -> None:
         new = map(json.loads, (ROOT / "evals/new_questions.jsonl").read_text(encoding="utf-8").splitlines())
         cases = {i: cases[i] for i in failed} | {c["id"]: c for c in new}
         RESULTS, REPORT = RESULTS.with_name("retest.jsonl"), REPORT.with_name("retest.md")
+        REVIEW = REVIEW.with_name("review_retest.json")
         results = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines()] if RESULTS.exists() else []
     if args.rescore:
         review = json.loads(REVIEW.read_text(encoding="utf-8")) if REVIEW.exists() else {}
@@ -170,7 +171,7 @@ def main() -> None:
             kept = [p for p in r["problems"] if p.startswith(("crashed", "THE DATA"))]
             r.setdefault("first_problems", r["problems"])
             r["problems"] = kept or score(cases[r["id"]], r["answer"], r["steps"], r["gold"])
-            if r["id"] in review and not args.retest:
+            if r["id"] in review:
                 r["problems"].append(f"found by reading: {review[r['id']]}")
         RESULTS.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), encoding="utf-8")
         write_report(results, len(cases))
