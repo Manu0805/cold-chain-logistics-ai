@@ -91,11 +91,22 @@ The 8 failed questions were run again, with 5 new questions written before the r
 
 The automatic score was also 10 of 13, but for a different set. Reading the answers changed four. Two were right but marked wrong: "76%" for 76.4%, and "the SOP does not contain a clause". Two were wrong but marked right, because they still told the user to inform the quality team, with no rule that says so for food.
 
-**Still open:** the assistant gives the right limit and main action for food, then adds a step from the medicines rules. The search results show each rule under its correct heading, so this is a mistake by the model. I stopped adjusting the prompt here, because tuning it to these questions would make the score meaningless. Next to try: a second check that compares each recommended step with the documents, or a stronger model.
+**Fixing the mixed-up rules.** The search results show each rule under its correct heading, so this was a mistake by the model, and better instructions did not solve it. The agent now has a second step: a checker compares each policy answer with the documents and removes steps they do not support. It was tried on the three failed questions and five new ones. [Every draft and answer](../evals/results/checker.jsonl), [run log](https://github.com/Manu0805/cold-chain-logistics-ai/actions/runs/52812615689).
+
+| | Before the checker | With the checker |
+|---|---|---|
+| Quality team step wrongly given for food | 3 of 3 answers | 0 of 3 |
+| New food, flower and chocolate questions | - | 0 of 3 give the step; the drafts of all 3 did |
+| Questions where the quality team is right (vaccines, thawed frozen food) | - | 2 of 2 keep it |
+| **Whole answer correct** | **0 of 3** | **7 of 8** |
+
+The one wrong answer: for roses it applied the breach steps for fresh food, which the flower section does not mention.
+
+The cost is one more model request for each policy answer, so the free plan covers fewer questions a day.
 
 **What the injection result does not show:** six attacks are few, and instructions to a model are not a hard barrier. A false document written like a normal policy would still be believed. The real controls are deciding who can add documents, and keeping the database read-only.
 
-**The whole set of 50 has not been run again since these changes.** 42 of 50 stays the published score.
+**A second run of all 50 questions with these changes is under way.** Until it is complete, 42 of 50 stays the published score.
 
 ### Limits
 

@@ -129,7 +129,7 @@ docs/                 Setup guides and design
 
 ## Next improvements
 
-- Stop the assistant adding steps the documents do not give, then run all 50 questions again
+- Finish the second run of all 50 questions
 - Add questions from real users
 - Test it with three dispatchers and fix what confuses them
 - Alerts when a reading breaks a limit, so nobody has to ask

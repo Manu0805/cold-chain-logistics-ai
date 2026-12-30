@@ -209,17 +209,20 @@ stateDiagram-v2
     [*] --> reasoner
     reasoner --> tools: needs information
     tools --> reasoner: results added to memory
-    reasoner --> [*]: ready to answer
+    reasoner --> checker: answer uses company rules
+    reasoner --> [*]: answer uses only data or weather
+    checker --> [*]: unsupported steps removed
 ```
 
-This is a ReAct loop with two nodes. `reasoner` calls the model with the tools bound. A conditional edge checks for tool calls. `tools` runs them and adds the results to the shared message state.
+This is a ReAct loop with a checking step at the end. `reasoner` calls the model with the tools bound. A conditional edge checks for tool calls. `tools` runs them and adds the results to the shared message state. `checker` compares a policy answer with the documents that were found and replaces it with a corrected version. The audit log keeps both.
 
 ```python
 graph.add_node("reasoner", reasoner)
 graph.add_node("tools", ToolNode(FDE_TOOLS))
 graph.add_edge(START, "reasoner")
-graph.add_conditional_edges("reasoner", tools_condition)
+graph.add_conditional_edges("reasoner", next_step, ["tools", "checker", END])
 graph.add_edge("tools", "reasoner")
+graph.add_edge("checker", END)
 ```
 
 - **Memory:** a checkpointer keeps one thread per session, so follow-up questions work. It lives in the app's process, so a restart clears it.
@@ -252,7 +255,7 @@ Code: [`orchestrator.py`](../src/orchestrator.py), [`agent_tools.py`](../src/age
 | Safety: missing data, attacks and outages | 15 of 19 (79%) |
 | **Total** | **42 of 50 (84%)** |
 
-The most serious failure: instructions hidden inside a company document fooled the assistant 3 times out of 3. It even gave a false temperature limit. After a fix it resisted 6 of 6, including 3 attacks it had not seen. One problem is still open: for food it sometimes adds a step that belongs to the medicines rules. [Full report](evaluation.md).
+The most serious failure: instructions hidden inside a company document fooled the assistant 3 times out of 3. It even gave a false temperature limit. After a fix it resisted 6 of 6, including 3 attacks it had not seen. The assistant also added a medicines rule to answers about food. Better instructions did not help, so a second step now checks each policy answer against the documents. In a small retest, 7 of 8 answers were right. [Full report](evaluation.md).
 
 **What this does not prove:** 50 questions written by me, run once, do not show it is always right. No real dispatchers have used it, so I make no claim about time or money saved. There is a [plan for testing with three of them](user_testing.md).
 
@@ -264,7 +267,7 @@ The most serious failure: instructions hidden inside a company document fooled t
 **Known gaps**
 
 - The [agent evaluation](evaluation.md) is small, and all 50 questions have not been run again since the fixes.
-- For food, the assistant sometimes adds a step from the medicines rules.
+- The checker is not perfect: it let through a food rule in an answer about flowers.
 - A query can be valid and still answer the wrong question. The audit log shows the SQL, but nothing catches this automatically.
 - The live app has no login, and its audit log is cleared on restart.
 - Questions and results go to an outside AI provider. A real client would have to approve that or host a model.

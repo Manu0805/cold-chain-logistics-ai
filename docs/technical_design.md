@@ -23,7 +23,9 @@ flowchart LR
     Start --> Reasoner
     Reasoner -->|needs data| Tools
     Tools --> Reasoner
-    Reasoner -->|done| Answer
+    Reasoner -->|data answer| Answer
+    Reasoner -->|policy answer| Checker
+    Checker -->|unsupported steps removed| Answer
 ```
 
 A turn stops after 20 steps. Conversation memory is held in the app process, so a restart clears it.
