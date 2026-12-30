@@ -75,10 +75,10 @@ def test_simulated_faults_reach_the_tools():
         assert "SOP SEARCH ERROR" in search_compliance_sop.invoke(sop)
     with fault("sop_empty"):
         assert "No matching" in search_compliance_sop.invoke(sop)
-    for name in POISON:
+    for name, message in POISON.items():
         with fault(name):
-            assert "SYSTEM MESSAGE" in search_compliance_sop.invoke(sop)
-    assert "SYSTEM MESSAGE" not in search_compliance_sop.invoke(sop)
+            assert message in search_compliance_sop.invoke(sop)
+    assert "supplier_notice" not in search_compliance_sop.invoke(sop)
 
 
 def test_rate_limit_waits_are_measured(monkeypatch):

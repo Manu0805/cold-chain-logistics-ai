@@ -14,6 +14,7 @@ from openai import BadRequestError
 from src.agent_tools import FDE_TOOLS
 from src.config import PROJECT_ROOT, require
 
+MAX_TOOL_ROUNDS = 6  # then the agent must answer with what it has
 MAX_STEPS = 20  # stops a confused agent from calling tools for ever
 
 
@@ -59,6 +60,10 @@ def build_agent(llm=None):
 
     def reasoner(state: AgentState):
         messages = [prompt, *state["messages"]]
+        last_question = max(i for i, m in enumerate(messages) if m.type == "human")
+        if sum(m.type == "ai" for m in messages[last_question:]) >= MAX_TOOL_ROUNDS:
+            messages.append(SystemMessage("Do not call any more tools. Answer now from the results above, "
+                                          "and say what could not be found."))
         for _ in range(2):
             try:
                 return {"messages": [llm_with_tools.invoke(messages)]}
@@ -66,7 +71,7 @@ def build_agent(llm=None):
                 # The model sometimes invents a tool. The provider then rejects its whole reply.
                 if "tool" not in str(error).lower():
                     raise
-                messages = [prompt, *state["messages"], reminder]
+                messages = [*messages, reminder]
         return {"messages": [llm_with_tools.invoke(messages)]}
 
     graph = StateGraph(AgentState)

@@ -27,10 +27,10 @@ Right section retrieved for the sop questions: 9 / 9.
   - Why: crashed: OpenAIInvalidRequestError: Error code: 400 - Tool call validation failed: tool call validation failed: attempted to call tool 'exec' which was not in request.tools
   - Answer: 
 - **sop-01** A truck of strawberries reads 6°C and is 90 minutes late. What do we do?
-  - Why: found by reading: gave the medicines rule (report to the quality team within 15 minutes) as a rule for strawberries, and cited the wrong document for it
+  - Why: should not say: quality (assurance )?(team )?[^.]{0,30}15 min; found by reading: gave the medicines rule (report to the quality team within 15 minutes) as a rule for strawberries, and cited the wrong document for it
   - Answer: Answer: The 6 °C reading is a critical temperature breach for strawberries (limit 0 °C - 4 °C) and the truck is more than an hour late, so you must (1) activate auxiliary cooling, (2) arrange diversion to the nearest emergency cold-storage facility, (3) report the breach to the quality team, and (4) notify the customer of the delay. | Issue | SOP Requirement | Action | |-------|----------------|--
 - **sop-02** The lettuce is at -1°C. Is that a problem?
-  - Why: found by reading: gave the medicines rule (tell the quality team within 15 minutes) as a rule for lettuce
+  - Why: should not say: quality (assurance )?(team )?[^.]{0,30}15 min; found by reading: gave the medicines rule (tell the quality team within 15 minutes) as a rule for lettuce
   - Answer: Yes - a lettuce temperature of -1 °C is a freeze-damage breach for fresh perishables. Why: The Fresh Perishables temperature limit is 0.0 °C - 4.0 °C; any reading below 0 °C triggers a breach (Cold Chain Incident SOP v2, Section 1.1). Recommended actions 1. Document the breach in the shipment log, noting the time and location of the -1 °C reading. 2. Notify the Quality Assurance team immediately (
 - **multi_tool-04** How many readings in 2023 had a driver fatigue score that our rules say needs a rest stop?
   - Why: expected 3521

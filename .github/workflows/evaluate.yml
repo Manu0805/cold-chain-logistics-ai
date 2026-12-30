@@ -9,6 +9,10 @@ on:
         description: Most questions to run now
         type: number
         default: 25
+      retest:
+        description: Only the failed questions, plus the new ones
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,6 +27,7 @@ jobs:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       AGENT_LLM: groq
       LIMIT: ${{ inputs.limit }}
+      RETEST: ${{ inputs.retest && '--retest' || '' }}
     steps:
       - name: Check the key
         run: |
@@ -42,10 +47,10 @@ jobs:
       - name: Check that the real dataset is used
         run: |
           python -c "from src.easy import data_source as d; assert d() == 'Kaggle dataset', d()"
-      - run: python evals/run_agent.py --limit "$LIMIT"
+      - run: python evals/run_agent.py --limit "$LIMIT" $RETEST
       - name: Show the report
         if: always()
-        run: cat evals/results/agent.md >> "$GITHUB_STEP_SUMMARY" || true
+        run: cat evals/results/${{ inputs.retest && 'retest' || 'agent' }}.md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

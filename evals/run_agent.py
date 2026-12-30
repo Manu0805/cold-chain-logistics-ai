@@ -3,6 +3,7 @@
     python evals/run_agent.py            run what is missing, then write the report
     python evals/run_agent.py --fresh    start again
     python evals/run_agent.py --rescore  score the saved answers again, without the model
+    python evals/run_agent.py --retest   run the failed questions again, plus five new ones, separately
 
 Answers are checked by rules, not by another AI. Numbers must match a hand-written query.
 Every answer is kept in evals/results/agent.jsonl, so the scoring can be checked.
@@ -144,9 +145,11 @@ def write_report(results: list[dict], total: int) -> None:
 
 
 def main() -> None:
+    global RESULTS, REPORT
     parser = argparse.ArgumentParser()
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--rescore", action="store_true")
+    parser.add_argument("--retest", action="store_true")
     parser.add_argument("--limit", type=int, default=50, help="most questions to run now, to save daily quota")
     args = parser.parse_args()
     RESULTS.parent.mkdir(exist_ok=True)
@@ -155,13 +158,19 @@ def main() -> None:
 
     cases = {c["id"]: c for c in map(json.loads, QUESTIONS.read_text(encoding="utf-8").splitlines())}
     results = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines()] if RESULTS.exists() else []
+    if args.retest:
+        failed = [r["id"] for r in results if r["problems"]]
+        new = map(json.loads, (ROOT / "evals/new_questions.jsonl").read_text(encoding="utf-8").splitlines())
+        cases = {i: cases[i] for i in failed} | {c["id"]: c for c in new}
+        RESULTS, REPORT = RESULTS.with_name("retest.jsonl"), REPORT.with_name("retest.md")
+        results = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines()] if RESULTS.exists() else []
     if args.rescore:
         review = json.loads(REVIEW.read_text(encoding="utf-8")) if REVIEW.exists() else {}
         for r in results:
             kept = [p for p in r["problems"] if p.startswith(("crashed", "THE DATA"))]
             r.setdefault("first_problems", r["problems"])
             r["problems"] = kept or score(cases[r["id"]], r["answer"], r["steps"], r["gold"])
-            if r["id"] in review:
+            if r["id"] in review and not args.retest:
                 r["problems"].append(f"found by reading: {review[r['id']]}")
         RESULTS.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), encoding="utf-8")
         write_report(results, len(cases))

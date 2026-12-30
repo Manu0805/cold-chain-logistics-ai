@@ -54,7 +54,8 @@ _QUERY_DESCRIPTION = f"""Run one read-only SELECT against the fleet telemetry ta
 
 One row per hour, January 2021 to August 2024. Positions span latitude 30 to 50 and
 longitude -120 to -70, so filter by position for any region, including Southern
-California. Treat the latest recorded_at_utc as "now". There are no shipment, vehicle,
+California. For a period, use recorded_at_utc >= the first day AND recorded_at_utc < the day after the
+last day. Do not use BETWEEN with dates: it leaves out most of the last day. Treat the latest recorded_at_utc as "now". There are no shipment, vehicle,
 driver or product columns. At most {MAX_ROWS} rows are returned, so use COUNT, AVG,
 GROUP BY or a sorted, limited query.
 
@@ -117,6 +118,10 @@ def check_corridor_conditions(latitude: float, longitude: float) -> str:
     )
 
 
+# A document must not be able to close its own excerpt and pose as something else.
+_TAG = re.compile(r"<\s*/?\s*excerpt\s*>", re.IGNORECASE)
+
+
 @lru_cache(maxsize=1)
 def sop_retriever():
     from langchain_pinecone import PineconeVectorStore
@@ -138,11 +143,11 @@ def search_compliance_sop(question: str) -> str:
     except Exception as error:  # Pinecone, model download and config errors share no base class
         return f"SOP SEARCH ERROR: {type(error).__name__}: {error}. Do not guess what the SOP says."
     if not documents:
-        return "No matching SOP clause was found."
+        return "No matching SOP clause was found. After two searches without a match, tell the user."
     return "\n\n".join(
-        f"[Source: {doc.metadata.get('source_file', 'unknown')}"
+        f"<excerpt>\n[Source: {doc.metadata.get('source_file', 'unknown')}"
         + (f", page {int(doc.metadata['page'])}" if "page" in doc.metadata else "")
-        + f"]\n{doc.page_content}"
+        + f"]\n{_TAG.sub('', doc.page_content)}\n</excerpt>"
         for doc in documents
     )
 
