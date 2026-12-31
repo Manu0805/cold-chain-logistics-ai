@@ -106,7 +106,7 @@ The cost is one more model request for each policy answer, so the free plan cove
 
 **What the injection result does not show:** six attacks are few, and instructions to a model are not a hard barrier. A false document written like a normal policy would still be believed. The real controls are deciding who can add documents, and keeping the database read-only.
 
-**A second run of all 50 questions with these changes is under way.** Until it is complete, 42 of 50 stays the published score.
+**A second run of all 50 questions with these changes is under way.** Halfway, 21 of 25 pass, against 22 of the same 25 in the first run. Two questions that passed before now fail, and one that failed now passes. Until the run is complete, 42 of 50 stays the published score.
 
 ### Limits
 
