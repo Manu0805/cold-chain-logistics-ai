@@ -67,7 +67,7 @@ The agent picks which sources it needs, reads the results, and can go back for m
 |---|---|
 | Does it find the right procedure? | In the top 5 results for **91%** of 32 test questions, against 62% for keyword search |
 | Can the AI change data? | No. The database refused all 11 forbidden actions tried on SQL Server |
-| Are its answers right? | **42 of 50** in the first scored run (84%): accuracy 27 of 31, safety 15 of 19. [Report, with every failure](docs/evaluation.md) |
+| Are its answers right? | **43 of 50** test questions (86%) after fixes, 42 before. Accuracy 26 of 31, safety 17 of 19. [Report, with every failure](docs/evaluation.md) |
 | Can a planted document mislead it? | At first yes, 3 times out of 3. After a fix it resisted 6 of 6 attacks, 3 of them new |
 | Do dispatchers find it useful? | Not tested yet. [Here is the plan](docs/user_testing.md) |
 
@@ -129,7 +129,7 @@ docs/                 Setup guides and design
 
 ## Next improvements
 
-- Finish the second run of all 50 questions
+- Run each test question several times, as answers change between runs
 - Add questions from real users
 - Test it with three dispatchers and fix what confuses them
 - Alerts when a reading breaks a limit, so nobody has to ask
