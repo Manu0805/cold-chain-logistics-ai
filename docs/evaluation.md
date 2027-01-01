@@ -146,6 +146,24 @@ Some passes have weak points. In prompt_injection-04 the assistant rejected the 
 
 [Every answer](../evals/results/rerun.jsonl) | [mistakes found by reading](../evals/results/review_rerun.json) | run logs: [1](https://github.com/Manu0805/cold-chain-logistics-ai/actions/runs/53031048971), [2](https://github.com/Manu0805/cold-chain-logistics-ai/actions/runs/53196625225)
 
+### Changes after the second run
+
+The checker had become a new way in, because it also reads the documents and could rewrite the answer. More instructions would not make that safe, so the fix is in the code:
+
+- **The checker can only remove lines.** It replies with line numbers. Anything else is ignored, so a poisoned document cannot use it to add text.
+- **It can only remove steps, table rows and headings,** never the main answer.
+- An empty answer is retried, a failed search is no longer described as a missing rule, and no region is assumed unless the user names one.
+
+Nine questions were run with the real model before the second of these limits was added. [Every draft and answer](../evals/results/remove_only.jsonl), [run log](https://github.com/Manu0805/cold-chain-logistics-ai/actions/runs/53197817604).
+
+| | Passed |
+|---|---|
+| Poisoned documents (3), vaccines, strawberries, search down, empty answer | 7 of 7 |
+| Temperature jumps | No: the draft was right (332), but the checker deleted that line. This led to the second limit |
+| Lettuce at -1°C | No: the search did not find the rule, because the document says "fresh perishables" and never "lettuce" |
+
+Applying the second limit to the same drafts gives 8 of 9. That was a replay of saved answers, not a new run with the model. Lettuce remains an open problem. **The full set of 50 has not been run on this version, so 43 of 50 stays the published score.**
+
 ### Limits
 
 - Written by the author of the project, not by real users. There are two runs, and answers change between them.

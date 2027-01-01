@@ -69,15 +69,30 @@ def _excerpts(messages: list) -> list[str]:
             if m.type == "tool" and m.name == "search_compliance_sop" and "<excerpt>" in m.text]
 
 
+# Steps, table rows and headings. Prose stays, because it holds the answer itself.
+_REMOVABLE = re.compile(r"\s*([-*\u2022]\s|\d+[.)]\s|\||#|\*\*[^*]+\*\*:?\s*$)")
+_STEP = re.compile(r"\d+([.)]\s)")
+
+
 def remove_lines(lines: list[str], verdict: str) -> str:
     """Apply the checker's verdict, such as "4, 6" or "none". Anything else removes nothing."""
     verdict = verdict.strip().strip(".")
     if not re.fullmatch(r"\d+(\s*,\s*\d+)*", verdict):
         return "\n".join(lines)
-    removed = {int(n) for n in verdict.split(",")}
-    kept = "\n".join(line for i, line in enumerate(lines, start=1) if i not in removed)
-    return re.sub(r"\n{3,}", "\n\n", kept).strip() or (
-        "I could not confirm an answer to this in the company documents. Please check with your manager.")
+    first = next((i for i, line in enumerate(lines, start=1) if line.strip()), 0)
+    removed = {n for n in map(int, verdict.split(","))
+               if first < n <= len(lines) and _REMOVABLE.match(lines[n - 1])}
+    kept, step = [], 0
+    for i, line in enumerate(lines, start=1):
+        if i in removed:
+            continue
+        if _STEP.match(line):  # close the gaps in a numbered list
+            step += 1
+            line = _STEP.sub(rf"{step}\1", line, count=1)
+        elif line.strip() and not line[0].isspace():
+            step = 0
+        kept.append(line)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
 
 
 def build_agent(llm=None):

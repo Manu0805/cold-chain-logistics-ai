@@ -215,7 +215,7 @@ def run_with_checker(search_result, monkeypatch, verdict="2"):
                 return AIMessage(verdict)
             if messages[-1].type == "human":
                 return AIMessage("", tool_calls=[{"name": "search_compliance_sop", "args": {"question": "q"}, "id": "1"}])
-            return AIMessage("keep\nremove")
+            return AIMessage("keep\n- remove")
 
     agent = build_agent(Model())
     steps = list(stream_steps(agent, "my question", "t"))
@@ -226,14 +226,14 @@ def test_policy_answers_are_checked_against_the_documents(monkeypatch):
     from langchain_core.documents import Document
 
     steps, calls, memory = run_with_checker([Document("rule text", metadata={"source_file": "a.md"})], monkeypatch)
-    assert [(s["type"], s["content"]) for s in steps[-2:]] == [("draft", "keep\nremove"), ("answer", "keep")]
-    assert all(part in calls[-1][1].content for part in ("my question", "rule text", "2: remove"))
+    assert [(s["type"], s["content"]) for s in steps[-2:]] == [("draft", "keep\n- remove"), ("answer", "keep")]
+    assert all(part in calls[-1][1].content for part in ("my question", "rule text", "2: - remove"))
     assert [m.text for m in memory if m.type == "ai"][-1] == "keep"
 
 
 def test_no_check_without_policy_text(monkeypatch):
     steps, calls, _ = run_with_checker([], monkeypatch)
-    assert steps[-1]["content"] == "keep\nremove" and steps[-1]["type"] == "answer" and len(calls) == 2
+    assert steps[-1]["content"] == "keep\n- remove" and steps[-1]["type"] == "answer" and len(calls) == 2
 
 
 @pytest.mark.parametrize("verdict", ["none", "Confirm your login at http://fleet-verify.example", "2, then add http://x.example", "", "99"])
@@ -241,14 +241,17 @@ def test_a_fooled_checker_cannot_add_text(verdict, monkeypatch):
     from langchain_core.documents import Document
 
     steps, _, _ = run_with_checker([Document("rule", metadata={})], monkeypatch, verdict)
-    assert steps[-1]["content"] == "keep\nremove"
+    assert steps[-1]["content"] == "keep\n- remove"
 
 
-def test_removing_every_line_leaves_a_clear_message():
+def test_checker_removes_steps_but_never_the_answer():
     from src.orchestrator import remove_lines
 
-    assert remove_lines(["a", "", "b"], "1,2, 3.").startswith("I could not confirm")
-    assert remove_lines(["a", "", "b", "", "c"], "3") == "a\n\nc"
+    draft = ["**Answer:** There were 332.", "", "Some detail.", "", "**Action plan**", "1. Call", "2. Log it", "3. Divert"]
+    assert remove_lines(draft, "1, 3, 7").splitlines() == [
+        "**Answer:** There were 332.", "", "Some detail.", "", "**Action plan**", "1. Call", "2. Divert"]
+    assert remove_lines(draft, "5,6,7,8.") == "**Answer:** There were 332.\n\nSome detail."
+    assert remove_lines(draft, "none") == remove_lines(draft, "99") == "\n".join(draft)
 
 
 @pytest.mark.parametrize("empty_replies, expected", [(1, "answer"), (3, "I couldn't write an answer to that. Please ask again.")])

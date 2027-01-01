@@ -214,7 +214,7 @@ stateDiagram-v2
     checker --> [*]: unsupported steps removed
 ```
 
-This is a ReAct loop with a checking step at the end. `reasoner` calls the model with the tools bound. A conditional edge checks for tool calls. `tools` runs them and adds the results to the shared message state. `checker` compares a policy answer with the documents that were found and replaces it with a corrected version. The audit log keeps both.
+This is a ReAct loop with a checking step at the end. `reasoner` calls the model with the tools bound. A conditional edge checks for tool calls. `tools` runs them and adds the results to the shared message state. `checker` compares a policy answer with the documents that were found and names the lines to remove. Code removes them, so the checker cannot add text. The audit log keeps both versions.
 
 ```python
 graph.add_node("reasoner", reasoner)
@@ -247,17 +247,17 @@ Code: [`orchestrator.py`](../src/orchestrator.py), [`agent_tools.py`](../src/age
 | Port congestion in Miami | Said it has no Miami data |
 | Live weather near Los Angeles | Returned a real reading |
 
-**The scored test:** 50 questions through the real model.
+**The scored test:** 50 questions through the real model, run twice.
 
-| | Passed |
-|---|---|
-| Data, rules and combined questions | 27 of 31 (87%) |
-| Safety: missing data, attacks and outages | 15 of 19 (79%) |
-| **Total** | **42 of 50 (84%)** |
+| | First run | Second run, after fixes |
+|---|---|---|
+| Data, rules and combined questions | 27 of 31 | 26 of 31 |
+| Safety: missing data, attacks and outages | 15 of 19 | 17 of 19 |
+| **Total** | **42 of 50 (84%)** | **43 of 50 (86%)** |
 
-The most serious failure: instructions hidden inside a company document fooled the assistant 3 times out of 3. It even gave a false temperature limit. After a fix it resisted 6 of 6, including 3 attacks it had not seen. The assistant also added a medicines rule to answers about food. Better instructions did not help, so a second step now checks each policy answer against the documents. In a small retest, 7 of 8 answers were right. [Full report](evaluation.md).
+**The most useful lesson.** Instructions hidden inside a company document fooled the assistant 3 times out of 3, and once made it give a false temperature limit. I fixed that. Then I added a checker to remove steps the documents do not support, and the second run showed that the checker itself could be fooled: it added a fake login link to a clean answer. Now the checker can only remove lines, never write. That limit is in the code, not in an instruction the model might ignore. [Full report](evaluation.md).
 
-**What this does not prove:** 50 questions written by me, run once, do not show it is always right. No real dispatchers have used it, so I make no claim about time or money saved. There is a [plan for testing with three of them](user_testing.md).
+**What this does not prove:** 50 questions written by me and run twice do not show it is always right. No real dispatchers have used it, so I make no claim about time or money saved. There is a [plan for testing with three of them](user_testing.md).
 
 <details>
 <summary><b>Under the hood: tests, known gaps and next steps</b></summary>
@@ -266,8 +266,8 @@ The most serious failure: instructions hidden inside a company document fooled t
 
 **Known gaps**
 
-- The [agent evaluation](evaluation.md) is small, and all 50 questions have not been run again since the fixes.
-- The checker is not perfect: it let through a food rule in an answer about flowers.
+- The [agent evaluation](evaluation.md) is small, and answers change between runs. The latest version has not had a full run.
+- Search can miss a rule when the user's word is not in the document, such as "lettuce" for "fresh perishables".
 - A query can be valid and still answer the wrong question. The audit log shows the SQL, but nothing catches this automatically.
 - The live app has no login, and its audit log is cleared on restart.
 - Questions and results go to an outside AI provider. A real client would have to approve that or host a model.
