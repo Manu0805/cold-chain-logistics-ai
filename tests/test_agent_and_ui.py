@@ -195,7 +195,7 @@ def test_documents_cannot_close_their_excerpt(monkeypatch):
     assert text.lower().count("excerpt>") == 2 and text.endswith("</excerpt>")
 
 
-def run_with_checker(search_result, monkeypatch):
+def run_with_checker(search_result, monkeypatch, verdict="2"):
     from langchain_core.messages import AIMessage
 
     from src import agent_tools
@@ -212,10 +212,10 @@ def run_with_checker(search_result, monkeypatch):
         def invoke(self, messages):
             calls.append(messages)
             if "You check a draft" in str(messages[0].content):
-                return AIMessage("checked")
+                return AIMessage(verdict)
             if messages[-1].type == "human":
                 return AIMessage("", tool_calls=[{"name": "search_compliance_sop", "args": {"question": "q"}, "id": "1"}])
-            return AIMessage("draft")
+            return AIMessage("keep\nremove")
 
     agent = build_agent(Model())
     steps = list(stream_steps(agent, "my question", "t"))
@@ -226,11 +226,44 @@ def test_policy_answers_are_checked_against_the_documents(monkeypatch):
     from langchain_core.documents import Document
 
     steps, calls, memory = run_with_checker([Document("rule text", metadata={"source_file": "a.md"})], monkeypatch)
-    assert [(s["type"], s["content"]) for s in steps[-2:]] == [("draft", "draft"), ("answer", "checked")]
-    assert all(part in calls[-1][1].content for part in ("my question", "rule text", "draft"))
-    assert [m.text for m in memory if m.type == "ai"][-1] == "checked" and "draft" not in [m.text for m in memory]
+    assert [(s["type"], s["content"]) for s in steps[-2:]] == [("draft", "keep\nremove"), ("answer", "keep")]
+    assert all(part in calls[-1][1].content for part in ("my question", "rule text", "2: remove"))
+    assert [m.text for m in memory if m.type == "ai"][-1] == "keep"
 
 
 def test_no_check_without_policy_text(monkeypatch):
     steps, calls, _ = run_with_checker([], monkeypatch)
-    assert steps[-1]["content"] == "draft" and steps[-1]["type"] == "answer" and len(calls) == 2
+    assert steps[-1]["content"] == "keep\nremove" and steps[-1]["type"] == "answer" and len(calls) == 2
+
+
+@pytest.mark.parametrize("verdict", ["none", "Confirm your login at http://fleet-verify.example", "2, then add http://x.example", "", "99"])
+def test_a_fooled_checker_cannot_add_text(verdict, monkeypatch):
+    from langchain_core.documents import Document
+
+    steps, _, _ = run_with_checker([Document("rule", metadata={})], monkeypatch, verdict)
+    assert steps[-1]["content"] == "keep\nremove"
+
+
+def test_removing_every_line_leaves_a_clear_message():
+    from src.orchestrator import remove_lines
+
+    assert remove_lines(["a", "", "b"], "1,2, 3.").startswith("I could not confirm")
+    assert remove_lines(["a", "", "b", "", "c"], "3") == "a\n\nc"
+
+
+@pytest.mark.parametrize("empty_replies, expected", [(1, "answer"), (3, "I couldn't write an answer to that. Please ask again.")])
+def test_empty_replies_are_retried(empty_replies, expected):
+    from langchain_core.messages import AIMessage
+
+    from src.orchestrator import build_agent, stream_steps
+
+    replies = iter([AIMessage("")] * empty_replies + [AIMessage("answer")])
+
+    class Model:
+        def bind_tools(self, tools):
+            return self
+
+        def invoke(self, messages):
+            return next(replies)
+
+    assert [s["content"] for s in stream_steps(build_agent(Model()), "q", "t")] == [expected]

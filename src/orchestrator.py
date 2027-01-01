@@ -4,6 +4,7 @@ An answer that used the policy documents goes through a checker, which removes s
 documents do not support."""
 
 import os
+import re
 import uuid
 from typing import Annotated, TypedDict
 
@@ -68,6 +69,17 @@ def _excerpts(messages: list) -> list[str]:
             if m.type == "tool" and m.name == "search_compliance_sop" and "<excerpt>" in m.text]
 
 
+def remove_lines(lines: list[str], verdict: str) -> str:
+    """Apply the checker's verdict, such as "4, 6" or "none". Anything else removes nothing."""
+    verdict = verdict.strip().strip(".")
+    if not re.fullmatch(r"\d+(\s*,\s*\d+)*", verdict):
+        return "\n".join(lines)
+    removed = {int(n) for n in verdict.split(",")}
+    kept = "\n".join(line for i, line in enumerate(lines, start=1) if i not in removed)
+    return re.sub(r"\n{3,}", "\n\n", kept).strip() or (
+        "I could not confirm an answer to this in the company documents. Please check with your manager.")
+
+
 def build_agent(llm=None):
     llm = llm or build_llm()
     llm_with_tools = llm.bind_tools(FDE_TOOLS)
@@ -76,31 +88,42 @@ def build_agent(llm=None):
     names = ", ".join(t.name for t in FDE_TOOLS)
     reminder = SystemMessage(f"Your last reply was rejected: it was not a valid tool call. The only tools are {names}. "
                              "Call one of them, or answer from the results you already have.")
+    empty = SystemMessage("Your last reply was empty. Write the answer for the user now.")
 
     def reasoner(state: AgentState):
         messages = [prompt, *state["messages"]]
         if sum(m.type == "ai" for m in _this_turn(messages)) >= MAX_TOOL_ROUNDS:
             messages.append(SystemMessage("Do not call any more tools. Answer now from the results above, "
                                           "and say what could not be found."))
-        for _ in range(2):
+        for attempt in range(3):
             try:
-                return {"messages": [llm_with_tools.invoke(messages)]}
+                reply = llm_with_tools.invoke(messages)
+                if reply.tool_calls or reply.text.strip():
+                    break
+                problem = empty  # the model sometimes stops without writing its answer
             except BadRequestError as error:
                 # The model sometimes invents a tool. The provider then rejects its whole reply.
-                if "tool" not in str(error).lower():
+                if "tool" not in str(error).lower() or attempt == 2:
                     raise
-                messages = [*messages, reminder]
-        return {"messages": [llm_with_tools.invoke(messages)]}
+                problem = reminder
+            messages = [*messages, problem]
+        else:
+            reply = AIMessage("I couldn't write an answer to that. Please ask again.")
+        return {"messages": [reply]}
 
     def checker(state: AgentState):
+        """The checker reads untrusted documents too, so it may only remove lines. A poisoned
+        document can then make an answer shorter, but cannot put words into it."""
         messages = state["messages"]
         draft = messages[-1]
+        lines = draft.text.splitlines()
+        numbered = "\n".join(f"{i}: {line}" for i, line in enumerate(lines, start=1))
         request = (f"<question>\n{_this_turn(messages)[0].text}\n</question>\n\n"
                    + "\n\n".join(dict.fromkeys(_excerpts(messages)))
-                   + f"\n\n<draft>\n{draft.text}\n</draft>")
-        final = llm.invoke([checker_prompt, HumanMessage(request)]).text.strip()
+                   + f"\n\n<draft>\n{numbered}\n</draft>")
+        verdict = llm.invoke([checker_prompt, HumanMessage(request)]).text
         # The same id replaces the draft, so later questions build on the checked answer.
-        return {"messages": [AIMessage(final or draft.text, id=draft.id)]}
+        return {"messages": [AIMessage(remove_lines(lines, verdict), id=draft.id)]}
 
     def next_step(state: AgentState) -> str:
         if state["messages"][-1].tool_calls:
